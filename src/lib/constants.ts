@@ -4,8 +4,6 @@ export const APP_NAME = 'PlanejaDu';
 export const BRAND = {
   company: 'MedeirosDev',
   url: 'https://www.medeiros.dev.br',
-  system: 'Sistema DU',
-  siblings: ['EmagreceDu', 'FinancesDu', 'SolarDu'],
 };
 export const APP_VERSION = __APP_VERSION__;
 

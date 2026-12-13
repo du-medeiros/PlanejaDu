@@ -2,7 +2,7 @@
 
 App Android **offline-first** para planejar a casa — a planilha `planejamento_casa_2027_v2.xlsx` virou um aplicativo completo, com backup automático no Google Drive.
 
-Parte do **Sistema DU**, da [MedeirosDev](https://www.medeiros.dev.br): EmagreceDu · FinancesDu · SolarDu · PlanejaDu.
+Feito por **[MedeirosDev](https://www.medeiros.dev.br)**.
 
 - Itens de **Automação**, **Obras e Pinturas** e **Itens para a Casa**, com os mesmos cálculos da planilha (total = qtd × valor; obras = material × qtd + mão de obra).
 - **Painel** com KPIs (total, realizado, pendente), barras de progresso, gráficos por frente, área interna/externa, cômodo, plataforma e mês.
@@ -105,4 +105,4 @@ android/        projeto nativo Capacitor (MainActivity, assinatura, ícones, spl
 
 ---
 
-Feito por **[MedeirosDev](https://www.medeiros.dev.br)** — parte do Sistema DU.
+Feito por **[MedeirosDev](https://www.medeiros.dev.br)** — www.medeiros.dev.br

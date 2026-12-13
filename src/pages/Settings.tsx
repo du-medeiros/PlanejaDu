@@ -244,9 +244,8 @@ export default function Settings() {
         <div className="flex justify-center"><Logo size={48} /></div>
         <p className="font-bold">{APP_NAME} <span className="font-normal text-muted">v{APP_VERSION}</span></p>
         <p className="text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'itens'} · dados guardados só neste aparelho{settings.driveConnected ? ' e no seu Google Drive' : ''}.</p>
-        <p className="text-xs text-muted">Parte do {BRAND.system}: {[...BRAND.siblings, APP_NAME].join(' · ')}</p>
         <a href={BRAND.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
-          {BRAND.company} — medeiros.dev.br <ExternalLink size={14} />
+          Feito por {BRAND.company} — medeiros.dev.br <ExternalLink size={14} />
         </a>
       </Card>
     </div>
