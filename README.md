@@ -183,7 +183,7 @@ Para usar uma chave privada, cadastre os secrets `ANDROID_KEYSTORE_BASE64`, `AND
 
 **PlanejaDu** — feito por **[MedeirosDev](https://www.medeiros.dev.br)**
 
-[www.medeiros.dev.br](https://www.medeiros.dev.br) · [GitHub](https://github.com/du-medeiros) · LinkedIn: *adicione seu perfil aqui*
+[www.medeiros.dev.br](https://www.medeiros.dev.br) · [GitHub](https://github.com/du-medeiros) · [LinkedIn](https://www.linkedin.com/in/eduardodmedeiros/)
 
 <sub>Licenciado sob MIT · os dados das telas são fictícios</sub>
 
