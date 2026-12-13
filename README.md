@@ -9,7 +9,7 @@ Feito por **[MedeirosDev](https://www.medeiros.dev.br)**.
 - **Valor pago vs. previsto**: ao comprar, registre quanto saiu de fato e a data. O painel passa a mostrar o gasto real e quanto você economizou (ou estourou) em relação ao plano.
 - **Parcelamento**: `10×` num item distribui o valor pelos meses seguintes, então o cronograma mostra o que realmente sai da conta por mês — inclusive virando o ano.
 - **Qualquer ano**: o ano do planejamento é configurável (Ajustes ou as setas do cronograma). Meses, filtros, cronograma e planilha exportada acompanham.
-- **Cronograma** com teto mensal editável, alerta de estouro e uma linha para o que cai fora do ano em foco.
+- **Cronograma** com teto mensal editável, alerta de estouro e uma linha para o que cai fora do ano em foco. Tocar num mês abre os **lançamentos daquele mês** (compras e parcelas, com “parcela 3/6”), e um ano novo pode herdar os tetos do ano anterior num toque.
 - **Modo compras**: checklist por cômodo, com botão para **mandar a lista pronta no WhatsApp**.
 - Filtros (cômodo, status, prioridade, plataforma, mês), busca global, link da loja, foto de referência e orçamentos.
 - Listas dinâmicas (cômodos, plataformas, categorias), tema claro/escuro, tudo em pt-BR e `R$`.

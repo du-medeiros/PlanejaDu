@@ -1,17 +1,18 @@
-import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, CreditCard, Pencil, Wand2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CopyPlus, CreditCard, Pencil, Wand2 } from 'lucide-react';
 import { useData } from '../lib/hooks';
 import { Button, Card, Pill, Progress, SectionTitle } from '../components/ui';
+import { MonthSheet } from '../components/MonthSheet';
 import { brl, brl0, parseMoney } from '../lib/format';
-import { setAllCaps, setCap, updateSettings } from '../lib/store';
-import { filterStore, usePrompt, useToast } from '../lib/ui-state';
+import { copyCaps, setAllCaps, setCap, updateSettings } from '../lib/store';
+import { useModals, usePrompt, useToast } from '../lib/ui-state';
 import { MAX_YEAR, MIN_YEAR, NO_MONTH } from '../lib/constants';
+import { previousCapYear } from '../lib/calc';
 
 export default function Schedule() {
-  const { dash, settings } = useData();
-  const nav = useNavigate();
+  const { dash, settings, caps: allCapsMap } = useData();
   const prompt = usePrompt();
   const toast = useToast();
+  const { open } = useModals();
   const year = settings.year;
   const rows = dash.schedule;
   const months = rows.filter((r) => r.month !== NO_MONTH);
@@ -38,9 +39,15 @@ export default function Schedule() {
     await setAllCaps(n, year);
     toast('Tetos atualizados', 'ok');
   };
-  const goMonth = (m: string) => {
-    filterStore.reset({ month: m });
-    nav('/itens');
+  const goMonth = (m: string) => open((close) => <MonthSheet month={m} onClose={close} />);
+
+  // ano novo começa sem tetos: oferece repetir os do ano anterior
+  const emptyCaps = months.every((r) => r.cap === 0);
+  const prevYear = emptyCaps ? previousCapYear(allCapsMap, year) : null;
+  const repeatCaps = async () => {
+    if (prevYear === null) return;
+    await copyCaps(prevYear, year);
+    toast(`Tetos de ${prevYear} repetidos em ${year}`, 'ok');
   };
 
   return (
@@ -59,6 +66,9 @@ export default function Schedule() {
         <Card className="!p-3 text-center"><p className="text-[11px] font-bold uppercase text-muted">Tetos</p><p className="text-base font-extrabold">{brl0(caps)}</p></Card>
         <Card className={`!p-3 text-center ${overCount ? '!border-bad' : ''}`}><p className="text-[11px] font-bold uppercase text-muted">Estouros</p><p className={`text-base font-extrabold ${overCount ? 'text-bad' : 'text-ok'}`}>{overCount} {overCount === 1 ? 'mês' : 'meses'}</p></Card>
       </div>
+      {prevYear !== null && (
+        <Button variant="soft" full className="mt-3" onClick={() => void repeatCaps()}><CopyPlus size={17} /> Repetir os tetos de {prevYear} em {year}</Button>
+      )}
       <Button variant="ghost" full className="mt-3" onClick={() => void allCaps()}><Wand2 size={17} /> Definir o mesmo teto para os 12 meses</Button>
 
       <SectionTitle>Mês a mês</SectionTitle>

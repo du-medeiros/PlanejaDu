@@ -219,6 +219,15 @@ export async function setAllCaps(value: number, year: number): Promise<void> {
   await touch();
 }
 
+/** Repete os tetos de um ano no outro (mês a mês). */
+export async function copyCaps(fromYear: number, toYear: number): Promise<void> {
+  const caps = { ...(await getCaps()) } as Caps;
+  const from = monthsOf(fromYear);
+  monthsOf(toYear).forEach((m, i) => { caps[m] = caps[from[i]] ?? 0; });
+  await setMeta('caps', caps);
+  await touch();
+}
+
 /* ───────────── configurações ───────────── */
 export async function updateSettings(patch: Partial<Settings>, opts: { silent?: boolean } = {}): Promise<void> {
   const cur = await getSettings();

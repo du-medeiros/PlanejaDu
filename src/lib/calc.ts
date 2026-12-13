@@ -86,6 +86,29 @@ export function cashFlow(i: Item, opts: FlowOpts = {}): Charge[] {
   return out;
 }
 
+export interface MonthCharge {
+  item: Item;
+  charge: Charge;
+}
+
+/** Tudo que cai num mês: compras daquele mês e parcelas vindas de outros. */
+export function monthCharges(items: Item[], month: string, opts: FlowOpts = {}): MonthCharge[] {
+  const out: MonthCharge[] = [];
+  for (const i of items) for (const c of cashFlow(i, opts)) if (c.month === month) out.push({ item: i, charge: c });
+  return out.sort((a, b) => b.charge.value - a.charge.value || a.item.name.localeCompare(b.item.name, 'pt-BR'));
+}
+
+/** Ano anterior mais próximo que já tem tetos definidos (para repetir no ano novo). */
+export function previousCapYear(caps: Caps, year: number): number | null {
+  let best: number | null = null;
+  for (const [m, v] of Object.entries(caps)) {
+    if (!v) continue;
+    const y = yearOfMonth(m);
+    if (y !== null && y < year && (best === null || y > best)) best = y;
+  }
+  return best;
+}
+
 /** Anos com lançamentos (para navegar no cronograma). */
 export function yearsWithData(items: Item[], opts: FlowOpts = {}): number[] {
   const set = new Set<number>();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseWorkbook, planImport } from '../src/lib/xlsx-import';
 import { buildWorkbook } from '../src/lib/xlsx-export';
-import { agg, buildDashboard, cashFlow, itemTotal } from '../src/lib/calc';
+import { agg, buildDashboard, cashFlow, itemTotal, monthCharges, previousCapYear } from '../src/lib/calc';
 import { seedCaps, seedItems, seedLists } from '../src/data/seed';
 import { DEFAULT_YEAR, monthsWithNo } from '../src/lib/constants';
 import type { Item } from '../src/lib/types';
@@ -185,5 +185,27 @@ describe('valor pago, parcelamento e ano', () => {
     expect(plan.update).toHaveLength(0);
     expect(plan.add).toHaveLength(0);
     expect(plan.year).toBe(2031);
+  });
+});
+
+describe('lançamentos do mês e tetos herdados', () => {
+  it('lista compras do mês e parcelas vindas de outros meses', () => {
+    const items = seedItems().slice(0, 2);
+    items[0] = { ...items[0], id: 'a', name: 'Compra à vista', month: 'Dez/27', qty: 1, unit: 200, labor: null, installments: null };
+    items[1] = { ...items[1], id: 'b', name: 'Parcelado', month: 'Out/27', qty: 1, unit: 300, labor: null, installments: 3 };
+    const dez = monthCharges(items, 'Dez/27');
+    expect(dez.map((c) => c.item.name)).toEqual(['Compra à vista', 'Parcelado']);
+    const parcela = dez.find((c) => c.item.name === 'Parcelado')!.charge;
+    expect([parcela.part, parcela.parts]).toEqual([3, 3]);
+    near(parcela.value, 100);
+    // o mês da compra continua sendo o do item
+    expect(monthCharges(items, 'Out/27').map((c) => c.charge.part)).toEqual([1]);
+  });
+
+  it('acha o ano anterior com tetos definidos', () => {
+    const caps: Record<string, number> = { 'Jan/27': 2000, 'Fev/27': 2000, 'Jan/29': 0 };
+    expect(previousCapYear(caps, 2028)).toBe(2027);
+    expect(previousCapYear(caps, 2027)).toBe(null);
+    expect(previousCapYear({}, 2030)).toBe(null);
   });
 });
