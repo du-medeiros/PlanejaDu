@@ -71,7 +71,8 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/PlanejaDu-${APP_VERSION_NAME}.apk"
           cp "out/PlanejaDu-${APP_VERSION_NAME}.apk" out/PlanejaDu.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs out/PlanejaDu.apk | tee out/assinatura.txt
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          "$APKSIGNER" verify --print-certs out/PlanejaDu.apk | tee out/assinatura.txt
           ls -lh out
 
       - name: Publicar APK como Artifact
