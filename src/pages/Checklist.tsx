@@ -1,0 +1,122 @@
+import { useMemo, useState } from 'react';
+import { ExternalLink, ShoppingBag } from 'lucide-react';
+import { useData } from '../lib/hooks';
+import { Card, CheckCircle, Empty, Pill, Segmented, priorityTone, inputCls } from '../components/ui';
+import { agg, isDone, itemTotal, priorityRank } from '../lib/calc';
+import { brl, num } from '../lib/format';
+import { toggleDone } from '../lib/store';
+import { useModals } from '../lib/ui-state';
+import { ItemEditor } from '../components/ItemEditor';
+import { CATS, MONTHS } from '../lib/constants';
+import type { Item } from '../lib/types';
+
+type Scope = 'compras' | 'obras' | 'tudo';
+type Group = 'room' | 'month' | 'cat';
+
+function usePersisted<T extends string>(key: string, init: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => {
+    try { return (sessionStorage.getItem(key) as T) || init; } catch { return init; }
+  });
+  return [v, (n) => { setV(n); try { sessionStorage.setItem(key, n); } catch { /* ignora */ } }];
+}
+
+export default function Checklist() {
+  const { items, lists } = useData();
+  const { open } = useModals();
+  const [scope, setScope] = usePersisted<Scope>('pd-ck-scope', 'compras');
+  const [group, setGroup] = usePersisted<Group>('pd-ck-group', 'room');
+  const [room, setRoom] = usePersisted<string>('pd-ck-room', '');
+  const [month, setMonth] = usePersisted<string>('pd-ck-month', '');
+  const [showDone, setShowDone] = useState(false);
+
+  const base = useMemo(
+    () => items.filter((i) => (scope === 'tudo' ? true : scope === 'obras' ? i.cat === 'obras' : i.cat !== 'obras') && (!room || i.room === room) && (!month || i.month === month)),
+    [items, scope, room, month],
+  );
+  const pending = useMemo(() => base.filter((i) => !isDone(i)).sort((a, b) => priorityRank(a.priority, lists.priorities) - priorityRank(b.priority, lists.priorities) || a.name.localeCompare(b.name, 'pt-BR')), [base, lists.priorities]);
+  const done = useMemo(() => base.filter(isDone), [base]);
+  const ap = agg(pending);
+  const ad = agg(done);
+
+  const groups = useMemo(() => {
+    const keyOf = (i: Item) => (group === 'room' ? i.room || 'Sem cômodo' : group === 'month' ? i.month : CATS[i.cat].label);
+    const m = new Map<string, Item[]>();
+    for (const i of pending) (m.get(keyOf(i)) ?? m.set(keyOf(i), []).get(keyOf(i))!).push(i);
+    const entries = [...m.entries()];
+    if (group === 'month') entries.sort((a, b) => MONTHS.indexOf(a[0]) - MONTHS.indexOf(b[0]));
+    else entries.sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    return entries;
+  }, [pending, group]);
+
+  const verb = scope === 'obras' ? 'concluir' : 'comprar';
+  const row = (i: Item, isDoneRow = false) => (
+    <div key={i.id} className="flex items-center gap-3 px-3 py-3">
+      <CheckCircle checked={isDone(i)} onToggle={() => void toggleDone(i.id)} label={isDone(i) ? 'Desfazer' : i.cat === 'obras' ? 'Marcar como concluído' : 'Marcar como comprado'} />
+      <button className="min-w-0 flex-1 text-left" onClick={() => open((close) => <ItemEditor itemId={i.id} onClose={close} />)}>
+        <span className={`block [overflow-wrap:anywhere] text-[15px] font-semibold leading-snug ${isDoneRow ? 'text-muted line-through' : ''}`}>{i.name}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+          <i className="inline-block size-2 rounded-full" style={{ background: priorityTone(i.priority, lists.priorities) }} />
+          {group !== 'room' && <span>{i.room || 'Sem cômodo'} ·</span>}
+          {group !== 'month' && <span>{i.month} ·</span>}
+          <span>{i.qty !== null && i.qty !== 1 ? `${num(i.qty)}× ${brl(i.unit)}` : brl(itemTotal(i))}</span>
+        </span>
+      </button>
+      <div className="text-right">
+        <div className="text-sm font-bold">{brl(itemTotal(i))}</div>
+        {i.url && <a href={i.url} target="_blank" rel="noopener noreferrer" aria-label="Abrir loja" className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-accent" onClick={(e) => e.stopPropagation()}>loja <ExternalLink size={12} /></a>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="px-3 pb-6 pt-3">
+      <Segmented<Scope> value={scope} onChange={setScope} options={[{ value: 'compras', label: 'Compras' }, { value: 'obras', label: 'Obras' }, { value: 'tudo', label: 'Tudo' }]} />
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <select aria-label="Cômodo" className={`${inputCls} !min-h-11 !py-2`} value={room} onChange={(e) => setRoom(e.target.value)}>
+          <option value="">Todos os cômodos</option>
+          {lists.rooms.map((r) => <option key={r.name}>{r.name}</option>)}
+        </select>
+        <select aria-label="Mês" className={`${inputCls} !min-h-11 !py-2`} value={month} onChange={(e) => setMonth(e.target.value)}>
+          <option value="">Todos os meses</option>
+          {MONTHS.map((m) => <option key={m}>{m}</option>)}
+        </select>
+      </div>
+      <div className="mt-2"><Segmented<Group> size="sm" value={group} onChange={setGroup} options={[{ value: 'room', label: 'Por cômodo' }, { value: 'month', label: 'Por mês' }, { value: 'cat', label: 'Por categoria' }]} /></div>
+
+      <div className="mt-3 flex items-center justify-between rounded-2xl bg-navy p-4 text-white">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Falta {verb}</p>
+          <p className="text-2xl font-extrabold">{brl(ap.total)}</p>
+        </div>
+        <div className="text-right text-sm">
+          <p className="font-bold">{pending.length} {pending.length === 1 ? 'item' : 'itens'}</p>
+          <p className="opacity-70">{scope === 'obras' ? 'Concluído' : 'Comprado'} {brl(ad.total)}</p>
+        </div>
+      </div>
+
+      {pending.length === 0 ? (
+        <Empty icon={<ShoppingBag size={30} />} title={base.length ? 'Tudo certo por aqui!' : 'Nada para esta seleção'} text={base.length ? `Não há nada pendente para ${verb}.` : 'Ajuste os filtros ou adicione itens na aba Itens.'} />
+      ) : (
+        groups.map(([key, its]) => (
+          <section key={key} className="mt-4">
+            <h3 className="mb-1.5 flex items-baseline justify-between px-1 text-[13px] font-bold uppercase tracking-wide text-muted">
+              <span>{key} <span className="font-medium normal-case">· {its.length}</span></span>
+              <span className="normal-case">{brl(agg(its).total)}</span>
+            </h3>
+            <Card className="divide-y divide-line !p-0">{its.map((i) => row(i))}</Card>
+          </section>
+        ))
+      )}
+
+      {done.length > 0 && (
+        <div className="mt-5">
+          <button onClick={() => setShowDone((v) => !v)} className="flex w-full items-center justify-between px-1 text-sm font-semibold text-muted" aria-expanded={showDone}>
+            <span>{scope === 'obras' ? 'Já concluídos' : 'Já comprados'} ({done.length})</span>
+            <Pill tone="ok">{brl(ad.total)}</Pill>
+          </button>
+          {showDone && <Card className="mt-2 divide-y divide-line !p-0">{done.map((i) => row(i, true))}</Card>}
+        </div>
+      )}
+    </div>
+  );
+}

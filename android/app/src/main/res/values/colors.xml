@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pd_navy">#1B2A4A</color>
+    <color name="colorPrimary">#1B2A4A</color>
+    <color name="colorPrimaryDark">#111C33</color>
+    <color name="colorAccent">#0D6E6E</color>
+</resources>

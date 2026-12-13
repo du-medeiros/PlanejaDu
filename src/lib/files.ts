@@ -1,0 +1,38 @@
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+export const isNative = () => Capacitor.isNativePlatform();
+
+function toBase64(data: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res((r.result as string).split(',')[1] ?? '');
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(data);
+  });
+}
+
+/** Android: grava em cache e abre a folha de compartilhamento (Salvar em Arquivos, Drive, WhatsApp, e-mail…). Web: baixa o arquivo. */
+export async function saveFile(filename: string, data: BlobPart, mime: string): Promise<'shared' | 'downloaded'> {
+  const blob = new Blob([data], { type: mime });
+  if (isNative()) {
+    const written = await Filesystem.writeFile({
+      path: `export/${filename}`,
+      data: await toBase64(blob),
+      directory: Directory.Cache,
+      recursive: true,
+    });
+    await Share.share({ title: filename, dialogTitle: 'Salvar ou compartilhar', files: [written.uri] });
+    return 'shared';
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'downloaded';
+}

@@ -1,0 +1,94 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # necessário só para publicar a Release "latest"
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 1.0.${{ github.run_number }}
+      # Opcional: Settings > Secrets and variables > Actions > Variables > GOOGLE_WEB_CLIENT_ID
+      VITE_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint, testes e build web
+        run: |
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Sincronizar projeto Android (Capacitor)
+        run: npx cap sync android
+
+      - name: Chave de assinatura privada (opcional)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "PLANEJADU_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "PLANEJADU_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "PLANEJADU_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "PLANEJADU_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            echo "Sem secrets de assinatura: usando o keystore sideload do repositório."
+          fi
+
+      - name: Compilar APK (release assinado)
+        working-directory: android
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Nomear APK e mostrar SHA-1 da assinatura
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/PlanejaDu-${APP_VERSION_NAME}.apk"
+          cp "out/PlanejaDu-${APP_VERSION_NAME}.apk" out/PlanejaDu.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs out/PlanejaDu.apk | tee out/assinatura.txt
+          ls -lh out
+
+      - name: Publicar APK como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlanejaDu-apk
+          path: out/PlanejaDu-*.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publicar na Release "latest"
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest out/PlanejaDu.apk \
+            --title "PlanejaDu ${APP_VERSION_NAME}" \
+            --notes "Build automático do commit ${GITHUB_SHA::7}. Baixe o PlanejaDu.apk e instale no Android." \
+            --target "$GITHUB_SHA"

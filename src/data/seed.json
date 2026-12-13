@@ -1,0 +1,524 @@
+{
+ "version": 1,
+ "lists": {
+  "rooms": [
+   {
+    "name": "SALA",
+    "area": "Interna"
+   },
+   {
+    "name": "COZINHA",
+    "area": "Interna"
+   },
+   {
+    "name": "QUARTO",
+    "area": "Interna"
+   },
+   {
+    "name": "QUARTO 2",
+    "area": "Interna"
+   },
+   {
+    "name": "CORREDOR",
+    "area": "Interna"
+   },
+   {
+    "name": "BANHEIRO / SUÍTE",
+    "area": "Interna"
+   },
+   {
+    "name": "ESCRITÓRIO",
+    "area": "Interna"
+   },
+   {
+    "name": "LAVANDERIA",
+    "area": "Interna"
+   },
+   {
+    "name": "CASA TODA",
+    "area": "Interna"
+   },
+   {
+    "name": "GARAGEM",
+    "area": "Externa"
+   },
+   {
+    "name": "PORTÃO FACHADA",
+    "area": "Externa"
+   },
+   {
+    "name": "VARANDA",
+    "area": "Externa"
+   },
+   {
+    "name": "QUINTAL / JARDIM",
+    "area": "Externa"
+   },
+   {
+    "name": "TELHADO/ENERGIA",
+    "area": "Externa"
+   }
+  ],
+  "platforms": [
+   "Zigbee (Z2M / ZHA)",
+   "Sonoff / eWeLink",
+   "Wi-Fi (Local)",
+   "Tuya / Smart Life",
+   "ESPHome / ESP32",
+   "Home Assistant (Nativo)",
+   "Matter / Thread",
+   "IR / RF (Controle)",
+   "Outra"
+  ],
+  "priorities": [
+   "Alta",
+   "Média",
+   "Baixa"
+  ],
+  "serviceTypes": [
+   "Obra / Reforma",
+   "Pintura",
+   "Elétrica / Hidráulica",
+   "Marcenaria / Serralheria",
+   "Manutenção"
+  ],
+  "subcategories": [
+   "Móveis",
+   "Eletrodomésticos",
+   "Iluminação",
+   "Decoração",
+   "Área Externa / Lazer",
+   "Utilidades"
+  ]
+ },
+ "months": [
+  "Jan/27",
+  "Fev/27",
+  "Mar/27",
+  "Abr/27",
+  "Mai/27",
+  "Jun/27",
+  "Jul/27",
+  "Ago/27",
+  "Set/27",
+  "Out/27",
+  "Nov/27",
+  "Dez/27",
+  "A Definir"
+ ],
+ "caps": {
+  "Jan/27": 2000.0,
+  "Fev/27": 2000.0,
+  "Mar/27": 2000.0,
+  "Abr/27": 2000.0,
+  "Mai/27": 2000.0,
+  "Jun/27": 2000.0,
+  "Jul/27": 2000.0,
+  "Ago/27": 2000.0,
+  "Set/27": 2000.0,
+  "Out/27": 2000.0,
+  "Nov/27": 2000.0,
+  "Dez/27": 2000.0,
+  "A Definir": 0
+ },
+ "items": [
+  {
+   "cat": "automacao",
+   "room": "CORREDOR",
+   "area": "Interna",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Fechadura Digital Yale Compact +KIT",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 398.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Camera de Segurança Inteligente Sonoff CAM Slim Gen4",
+   "platform": "Sonoff / eWeLink",
+   "qty": 1.0,
+   "unit": 197.04,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "GARAGEM",
+   "area": "Externa",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "GARAGEM",
+   "area": "Externa",
+   "name": "Camera de Segurança Inteligente Sonoff CAM Slim Gen6",
+   "platform": "Sonoff / eWeLink",
+   "qty": 1.0,
+   "unit": 197.04,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "PORTÃO FACHADA",
+   "area": "Externa",
+   "name": "Controlador de Portão Zigbee com Sensor de abertura",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 66.68,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "PORTÃO FACHADA",
+   "area": "Externa",
+   "name": "Camera de Segurança Inteligente Sonoff CAM-B1p",
+   "platform": "Sonoff / eWeLink",
+   "qty": 2.0,
+   "unit": 199.14,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "PORTÃO FACHADA",
+   "area": "Externa",
+   "name": "Video Porteiro WIFI",
+   "platform": "Wi-Fi (Local)",
+   "qty": 1.0,
+   "unit": 200.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUARTO",
+   "area": "Interna",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUARTO",
+   "area": "Interna",
+   "name": "Fechadura Digital Generica Com Zigbee",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 200.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUARTO",
+   "area": "Interna",
+   "name": "Camera de Segurança Inteligente Sonoff CAM Slim Gen3",
+   "platform": "Sonoff / eWeLink",
+   "qty": 1.0,
+   "unit": 197.04,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUARTO",
+   "area": "Interna",
+   "name": "Arcondicionado 12000btus com Instalação",
+   "platform": "Wi-Fi (Local)",
+   "qty": 1.0,
+   "unit": 2700.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Fechadura Digital Yale Compact +KIT",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 398.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Camera de Segurança Inteligente Sonoff CAM Slim Gen2",
+   "platform": "Sonoff / eWeLink",
+   "qty": 1.0,
+   "unit": 197.04,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Arcondicionado 12000btus com Instalação",
+   "platform": "Wi-Fi (Local)",
+   "qty": 1.0,
+   "unit": 2700.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "TELHADO/ENERGIA",
+   "area": "Externa",
+   "name": "Zemismart Smart Energy Meter Zigbee Wifi 2 Phase 120a",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 336.19,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "TELHADO/ENERGIA",
+   "area": "Externa",
+   "name": "Camera de Segurança Inteligente Sonoff CAM-B1p",
+   "platform": "Sonoff / eWeLink",
+   "qty": 2.0,
+   "unit": 199.14,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "VARANDA",
+   "area": "Externa",
+   "name": "Sensor de Presença Humana/Temperatura/Umidade/Luminosidade",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1.0,
+   "unit": 61.26,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "VARANDA",
+   "area": "Externa",
+   "name": "Camera de Segurança Inteligente Sonoff CAM Slim Gen5",
+   "platform": "Sonoff / eWeLink",
+   "qty": 1.0,
+   "unit": 197.04,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUINTAL / JARDIM",
+   "area": "Externa",
+   "name": "SmartSwitch Mini 10 a",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 10.0,
+   "unit": 28.35,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": "para controle das luzes externas"
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Interna",
+   "name": "Tinta Acrilica 18l Interno(Duas Latas)",
+   "subtype": "Pintura",
+   "qty": 2.0,
+   "unit": 190.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Mar/27",
+   "notes": "Preco de internet"
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Interna",
+   "name": "Esmalte sintetico para portas (3 latas)",
+   "subtype": "Pintura",
+   "qty": 3.0,
+   "unit": 140.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Mar/27",
+   "notes": "Preco de internet"
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Interna",
+   "name": "Fundo Preparador de paredes(3 latas)",
+   "subtype": "Pintura",
+   "qty": 3.0,
+   "unit": 150.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Mar/27",
+   "notes": "Preco de internet"
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Externa",
+   "name": "Tinta Acrilica 18l Externa (2 latas)",
+   "subtype": "Pintura",
+   "qty": 2.0,
+   "unit": 190.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Mar/27",
+   "notes": "Preco de internet"
+  },
+  {
+   "cat": "obras",
+   "room": "QUINTAL / JARDIM",
+   "area": "Externa",
+   "name": "Eletroduto Enborrachado de 1\" 50mt",
+   "subtype": "Obra / Reforma",
+   "qty": 50.0,
+   "unit": 6.3,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Jun/27",
+   "notes": "Preco de internet"
+  },
+  {
+   "cat": "obras",
+   "room": "QUINTAL / JARDIM",
+   "area": "Externa",
+   "name": "Caixa De Passagem Sodramar Para Cabos Subterrâneos",
+   "subtype": "Obra / Reforma",
+   "qty": 6.0,
+   "unit": 41.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Jun/27",
+   "notes": "https://www.mercadolivre.com.br/caixa-de-passagem-sodramar-para-cabos-subterraneos/up/MLBU4153220265?pdp_filters=item_id%3AMLB7040720748#polycard_client=search-desktop&be_origin=searchv2&overlay_label=not_apply&search_layout=grid&position=19&type=product&tracking_id=57edfdde-3ef3-4e1e-8a4f-d448d0572785&overlay_label_capability=not_apply&wid=MLB7040720748&sid=search"
+  },
+  {
+   "cat": "obras",
+   "room": "QUINTAL / JARDIM",
+   "area": "Externa",
+   "name": "Poste Balizador Quadrado Garden Prime Jardim 70cm Preto",
+   "subtype": "Elétrica / Hidráulica",
+   "qty": 7.0,
+   "unit": 75.0,
+   "labor": 0.0,
+   "status": "Orçando",
+   "priority": "Média",
+   "month": "Jun/27",
+   "notes": "https://www.mercadolivre.com.br/poste-balizador-quadrado-garden-prime-jardim-70cm-preto/up/MLBU5922421471?pdp_filters=item_id:MLB8022511338#polycard_client=recommendations_pdp-pads-up&wid=MLB8022511338&sid=recos&reco_backend=recomm_platform_base_pads_rfa_MERGE_marketplace&reco_model=multi_trigger_backend_merge&reco_client=pdp-pads-up&reco_item_pos=1&reco_id=71bf9c58-ee18-47a5-a05c-9d30876b3d7e&is_advertising=true&ad_domain=PDPDESKTOP_UP&ad_position=2&ad_click_id=MjUxNWQxNGUtMmVhMi00MzliLWJmNjUtNWY1ODM3NzliZWNk"
+  },
+  {
+   "cat": "obras",
+   "room": "QUINTAL / JARDIM",
+   "area": "Externa",
+   "name": "Grama Esmeralda m²",
+   "subtype": "Manutenção",
+   "qty": 150.0,
+   "unit": 13.9,
+   "labor": null,
+   "status": "Orçando",
+   "priority": "Baixa",
+   "month": "Nov/27",
+   "notes": "Preço da cabeça"
+  }
+ ]
+}

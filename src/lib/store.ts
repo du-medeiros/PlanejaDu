@@ -1,0 +1,334 @@
+import { db, DEFAULT_SETTINGS, getCaps, getLists, getMeta, getSettings, setMeta } from './db';
+import type { BackupFile, Caps, Item, Lists, RoomDef, Settings, Area } from './types';
+import { seedCaps, seedItems, seedLists } from '../data/seed';
+import { DONE_PURCHASE, DONE_WORK, MONTHS, PENDING_PURCHASE } from './constants';
+import { uid } from './format';
+
+/* ───────────── notificação de mudanças locais (backup automático) ───────────── */
+const listeners = new Set<() => void>();
+export function onLocalChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+export async function touchExternal(): Promise<void> {
+  await touch();
+}
+async function touch(): Promise<void> {
+  await setMeta('lastChange', Date.now());
+  listeners.forEach((fn) => fn());
+}
+
+/* ───────────── inicialização ───────────── */
+export async function initDb(): Promise<void> {
+  if (!(await getMeta<boolean>('initialized'))) {
+    await db.transaction('rw', db.items, db.meta, async () => {
+      await db.items.bulkAdd(seedItems());
+      await setMeta('lists', seedLists());
+      await setMeta('caps', seedCaps());
+      await setMeta('settings', DEFAULT_SETTINGS);
+      await setMeta('initialized', true);
+    });
+  }
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    /* ignora */
+  }
+}
+
+/* ───────────── itens ───────────── */
+export async function nextOrder(cat: Item['cat']): Promise<number> {
+  const rows = await db.items.where('cat').equals(cat).toArray();
+  return rows.reduce((m, r) => Math.max(m, r.order), 0) + 1;
+}
+
+export async function saveItem(item: Item): Promise<void> {
+  const prev = await db.items.get(item.id);
+  const next: Item = { ...item, updatedAt: Date.now() };
+  if (!prev) next.order = await nextOrder(item.cat);
+  await db.items.put(next);
+  if (prev?.photoId && prev.photoId !== next.photoId) await db.photos.delete(prev.photoId);
+  await touch();
+}
+
+export async function deleteItem(id: string): Promise<void> {
+  const it = await db.items.get(id);
+  await db.items.delete(id);
+  if (it?.photoId) await db.photos.delete(it.photoId);
+  await touch();
+}
+
+export async function duplicateItem(id: string): Promise<string | null> {
+  const it = await db.items.get(id);
+  if (!it) return null;
+  const copy: Item = {
+    ...it,
+    id: uid(),
+    name: `${it.name} (cópia)`,
+    photoId: null,
+    order: await nextOrder(it.cat),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  await db.items.add(copy);
+  await touch();
+  return copy.id;
+}
+
+export function toggledStatus(it: Item): string {
+  if (it.cat === 'obras') return it.status === DONE_WORK ? 'Em Andamento' : DONE_WORK;
+  return it.status === DONE_PURCHASE ? PENDING_PURCHASE : DONE_PURCHASE;
+}
+export async function toggleDone(id: string): Promise<void> {
+  const it = await db.items.get(id);
+  if (!it) return;
+  await db.items.update(id, { status: toggledStatus(it), updatedAt: Date.now() });
+  await touch();
+}
+
+/* ───────────── fotos ───────────── */
+export async function savePhoto(blob: Blob): Promise<string> {
+  const id = uid();
+  await db.photos.put({ id, blob });
+  return id;
+}
+
+export async function resizeImage(file: Blob, max = 1280, quality = 0.8): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Falha ao processar a imagem'))), 'image/jpeg', quality));
+}
+
+/* ───────────── listas (com propagação para os itens) ───────────── */
+export type ListKind = 'rooms' | 'platforms' | 'priorities' | 'serviceTypes' | 'subcategories';
+
+function matchesKind(kind: ListKind, it: Item, name: string): boolean {
+  switch (kind) {
+    case 'rooms': return it.room === name;
+    case 'platforms': return it.cat === 'automacao' && it.platform === name;
+    case 'priorities': return it.priority === name;
+    case 'serviceTypes': return it.cat === 'obras' && it.subtype === name;
+    case 'subcategories': return it.cat === 'itens' && it.subtype === name;
+  }
+}
+function applyRename(kind: ListKind, it: Item, name: string): Item {
+  switch (kind) {
+    case 'rooms': return { ...it, room: name };
+    case 'platforms': return { ...it, platform: name };
+    case 'priorities': return { ...it, priority: name };
+    default: return { ...it, subtype: name };
+  }
+}
+
+export async function usageCount(kind: ListKind, name: string): Promise<number> {
+  return (await db.items.toArray()).filter((i) => matchesKind(kind, i, name)).length;
+}
+
+async function mutateLists(fn: (l: Lists) => Lists): Promise<void> {
+  const cur = (await getLists())!;
+  await setMeta('lists', fn(structuredClone(cur)));
+}
+
+export async function addEntry(kind: ListKind, name: string, area: Area = 'Interna'): Promise<string | null> {
+  const n = name.trim();
+  if (!n) return 'Informe um nome.';
+  const cur = (await getLists())!;
+  const names = kind === 'rooms' ? cur.rooms.map((r) => r.name) : cur[kind];
+  if (names.some((x) => x.toLowerCase() === n.toLowerCase())) return 'Esse nome já existe.';
+  await mutateLists((l) => {
+    if (kind === 'rooms') l.rooms.push({ name: n, area });
+    else l[kind].push(n);
+    return l;
+  });
+  await touch();
+  return null;
+}
+
+export async function renameEntry(kind: ListKind, oldName: string, newName: string): Promise<string | null> {
+  const n = newName.trim();
+  if (!n) return 'Informe um nome.';
+  if (n === oldName) return null;
+  const cur = (await getLists())!;
+  const names = kind === 'rooms' ? cur.rooms.map((r) => r.name) : cur[kind];
+  if (names.some((x) => x !== oldName && x.toLowerCase() === n.toLowerCase())) return 'Esse nome já existe.';
+  await db.transaction('rw', db.items, db.meta, async () => {
+    await mutateLists((l) => {
+      if (kind === 'rooms') l.rooms = l.rooms.map((r) => (r.name === oldName ? { ...r, name: n } : r));
+      else l[kind] = l[kind].map((x) => (x === oldName ? n : x));
+      return l;
+    });
+    const hit = (await db.items.toArray()).filter((i) => matchesKind(kind, i, oldName));
+    await db.items.bulkPut(hit.map((i) => applyRename(kind, i, n)));
+  });
+  await touch();
+  return null;
+}
+
+export async function removeEntry(kind: ListKind, name: string): Promise<string | null> {
+  const used = await usageCount(kind, name);
+  if (used > 0) return `Em uso por ${used} ${used === 1 ? 'item' : 'itens'}. Mude esses itens antes de excluir.`;
+  await mutateLists((l) => {
+    if (kind === 'rooms') l.rooms = l.rooms.filter((r) => r.name !== name);
+    else l[kind] = l[kind].filter((x) => x !== name);
+    return l;
+  });
+  await touch();
+  return null;
+}
+
+export async function moveEntry(kind: ListKind, name: string, dir: -1 | 1): Promise<void> {
+  await mutateLists((l) => {
+    const arr = (kind === 'rooms' ? l.rooms : l[kind]) as (RoomDef | string)[];
+    const idx = arr.findIndex((x) => (typeof x === 'string' ? x : x.name) === name);
+    const to = idx + dir;
+    if (idx < 0 || to < 0 || to >= arr.length) return l;
+    [arr[idx], arr[to]] = [arr[to], arr[idx]];
+    return l;
+  });
+  await touch();
+}
+
+export async function setRoomArea(name: string, area: Area): Promise<void> {
+  await db.transaction('rw', db.items, db.meta, async () => {
+    await mutateLists((l) => {
+      l.rooms = l.rooms.map((r) => (r.name === name ? { ...r, area } : r));
+      return l;
+    });
+    const hit = await db.items.where('room').equals(name).toArray();
+    await db.items.bulkPut(hit.map((i) => ({ ...i, area })));
+  });
+  await touch();
+}
+
+/* ───────────── tetos mensais ───────────── */
+export async function setCap(month: string, value: number): Promise<void> {
+  const caps = { ...(await getCaps()), [month]: Math.max(0, value) };
+  await setMeta('caps', caps);
+  await touch();
+}
+export async function setAllCaps(value: number): Promise<void> {
+  const caps = { ...(await getCaps()) } as Caps;
+  for (const m of MONTHS) if (m !== 'A Definir') caps[m] = Math.max(0, value);
+  await setMeta('caps', caps);
+  await touch();
+}
+
+/* ───────────── configurações ───────────── */
+export async function updateSettings(patch: Partial<Settings>, opts: { silent?: boolean } = {}): Promise<void> {
+  const cur = await getSettings();
+  await setMeta('settings', { ...cur, ...patch });
+  if (!opts.silent) await touch();
+}
+
+/* ───────────── dump / restore (JSON) ───────────── */
+function blobToDataUrl(b: Blob): Promise<string> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result as string);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+export async function dumpAll(withPhotos = true): Promise<BackupFile> {
+  const [items, lists, caps, settings] = await Promise.all([
+    db.items.orderBy('order').toArray(),
+    getLists(),
+    getCaps(),
+    getSettings(),
+  ]);
+  const photos: BackupFile['photos'] = [];
+  if (withPhotos) {
+    const ids = new Set(items.map((i) => i.photoId).filter(Boolean) as string[]);
+    for (const p of await db.photos.toArray()) {
+      if (ids.has(p.id)) photos.push({ id: p.id, dataUrl: await blobToDataUrl(p.blob) });
+    }
+  }
+  return {
+    app: 'PlanejaDu',
+    schema: 1,
+    exportedAt: new Date().toISOString(),
+    items,
+    lists: lists!,
+    caps: caps!,
+    settings: { theme: settings.theme, autoBackup: settings.autoBackup },
+    photos,
+  };
+}
+
+export function validateBackup(x: unknown): BackupFile {
+  const b = x as Partial<BackupFile> | null;
+  if (!b || b.app !== 'PlanejaDu' || !Array.isArray(b.items) || !b.lists || !b.caps) {
+    throw new Error('Arquivo de backup inválido (não é um backup do PlanejaDu).');
+  }
+  return b as BackupFile;
+}
+
+export async function restoreAll(raw: unknown): Promise<void> {
+  const b = validateBackup(raw);
+  const photoBlobs = await Promise.all(
+    (b.photos ?? []).map(async (p) => ({ id: p.id, blob: await (await fetch(p.dataUrl)).blob() })),
+  );
+  await db.transaction('rw', db.items, db.photos, db.meta, async () => {
+    await db.items.clear();
+    await db.photos.clear();
+    await db.items.bulkAdd(b.items);
+    if (photoBlobs.length) await db.photos.bulkAdd(photoBlobs);
+    await setMeta('lists', b.lists);
+    await setMeta('caps', { ...seedCaps(), ...b.caps });
+    const cur = await getSettings();
+    await setMeta('settings', { ...cur, ...(b.settings?.theme ? { theme: b.settings.theme } : {}), ...(typeof b.settings?.autoBackup === 'boolean' ? { autoBackup: b.settings.autoBackup } : {}) });
+    await setMeta('initialized', true);
+  });
+  await touch();
+}
+
+/* ───────────── desfazer operações em lote ───────────── */
+export interface UndoRec {
+  at: number;
+  label: string;
+  json: string;
+}
+export async function snapshotForUndo(label: string): Promise<void> {
+  const rec: UndoRec = { at: Date.now(), label, json: JSON.stringify(await dumpAll(true)) };
+  await setMeta('undo', rec);
+}
+export const getUndo = () => getMeta<UndoRec>('undo');
+export async function undoLast(): Promise<boolean> {
+  const rec = await getUndo();
+  if (!rec) return false;
+  await restoreAll(JSON.parse(rec.json));
+  await db.meta.delete('undo');
+  return true;
+}
+
+/* ───────────── restaurar iniciais / zerar ───────────── */
+export async function resetToSeed(): Promise<void> {
+  await snapshotForUndo('Restaurar dados iniciais');
+  await db.transaction('rw', db.items, db.photos, db.meta, async () => {
+    await db.items.clear();
+    await db.photos.clear();
+    await db.items.bulkAdd(seedItems());
+    await setMeta('lists', seedLists());
+    await setMeta('caps', seedCaps());
+  });
+  await touch();
+}
+
+export async function clearAllItems(resetLists: boolean): Promise<void> {
+  await snapshotForUndo('Zerar o app');
+  await db.transaction('rw', db.items, db.photos, db.meta, async () => {
+    await db.items.clear();
+    await db.photos.clear();
+    if (resetLists) {
+      await setMeta('lists', { rooms: [], platforms: [], priorities: ['Alta', 'Média', 'Baixa'], serviceTypes: [], subcategories: [] } satisfies Lists);
+      await setMeta('caps', Object.fromEntries(MONTHS.map((m) => [m, 0])));
+    }
+  });
+  await touch();
+}
