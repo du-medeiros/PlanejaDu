@@ -10,6 +10,7 @@ import { NO_MONTH } from '../lib/constants';
 import { isDone, itemTotal } from '../lib/calc';
 import { useModals } from '../lib/ui-state';
 import { ItemEditor } from '../components/ItemEditor';
+import { IS_DEMO } from '../data/seed';
 
 function Ring({ value }: { value: number }) {
   const r = 30;
@@ -70,6 +71,11 @@ export default function Dashboard({ dark }: { dark: boolean }) {
 
   return (
     <div className="space-y-3 px-3 pb-6 pt-3">
+      {IS_DEMO && (
+        <p className="rounded-2xl bg-warn-soft px-4 py-2.5 text-center text-xs font-semibold text-warn">
+          Versão de demonstração · dados fictícios, pode mexer à vontade
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Kpi icon={<Wallet size={15} />} label={`Orçamento ${settings.year}`} value={brl(t.total)} sub={`${t.count} itens / serviços`} />
         <Kpi
@@ -91,13 +97,20 @@ export default function Dashboard({ dark }: { dark: boolean }) {
 
       {(over.length > 0 || (undef && undef.total > 0) || dash.other.total > 0) && (
         <div className="space-y-2">
-          {over.map((m) => (
+          {over.slice(0, 3).map((m) => (
             <button key={m.month} onClick={() => nav('/cronograma')} className="flex w-full items-center gap-3 rounded-2xl bg-bad-soft px-4 py-3 text-left text-bad">
               <AlertTriangle size={20} className="shrink-0" />
               <span className="flex-1 text-sm font-semibold">{m.month} passou do teto em {brl(-m.balance)}</span>
               <ChevronRight size={18} />
             </button>
           ))}
+          {over.length > 3 && (
+            <button onClick={() => nav('/cronograma')} className="flex w-full items-center gap-3 rounded-2xl bg-bad-soft px-4 py-3 text-left text-bad">
+              <AlertTriangle size={20} className="shrink-0" />
+              <span className="flex-1 text-sm font-semibold">mais {over.length - 3} {over.length - 3 === 1 ? 'mês acima do teto' : 'meses acima do teto'}</span>
+              <ChevronRight size={18} />
+            </button>
+          )}
           {undef && undef.total > 0 && (
             <button onClick={() => go({ month: NO_MONTH, status: 'pending' })} className="flex w-full items-center gap-3 rounded-2xl bg-warn-soft px-4 py-3 text-left text-warn">
               <CalendarClock size={20} className="shrink-0" />

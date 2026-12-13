@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       APP_VERSION_CODE: ${{ github.run_number }}
       APP_VERSION_NAME: 1.0.${{ github.run_number }}
@@ -66,7 +66,7 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --stacktrace
 
-      - name: Nomear APK e mostrar SHA-1 da assinatura
+      - name: Guardar o APK e mostrar o SHA-1 da assinatura
         run: |
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk "out/PlanejaDu-${APP_VERSION_NAME}.apk"
@@ -75,11 +75,31 @@ jobs:
           "$APKSIGNER" verify --print-certs out/PlanejaDu.apk | tee out/assinatura.txt
           ls -lh out
 
-      - name: Publicar APK como Artifact
+      - name: Build web de demonstração (dados fictícios)
+        env:
+          VITE_DEMO: '1'
+          VITE_GOOGLE_WEB_CLIENT_ID: ''
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Compilar APK de demonstração
+        working-directory: android
+        env:
+          APP_ID_SUFFIX: .demo
+          APP_NAME: PlanejaDu Demo
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Guardar o APK de demonstração
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk out/PlanejaDu-Demo.apk
+          ls -lh out
+
+      - name: Publicar APKs como Artifact
         uses: actions/upload-artifact@v4
         with:
           name: PlanejaDu-apk
-          path: out/PlanejaDu-*.apk
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -89,7 +109,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/PlanejaDu.apk \
+          gh release create latest out/PlanejaDu.apk out/PlanejaDu-Demo.apk \
             --title "PlanejaDu ${APP_VERSION_NAME}" \
-            --notes "Build automático do commit ${GITHUB_SHA::7}. Baixe o PlanejaDu.apk e instale no Android." \
+            --notes "Build automático do commit ${GITHUB_SHA::7}. PlanejaDu.apk é o app; PlanejaDu-Demo.apk traz dados fictícios e instala lado a lado." \
             --target "$GITHUB_SHA"
+
+  # Publica a versão de demonstração (dados fictícios) no GitHub Pages.
+  # Exige Pages ligado em Settings > Pages > Source: GitHub Actions.
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build de demonstração
+        env:
+          VITE_DEMO: '1'
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

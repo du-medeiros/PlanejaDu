@@ -4,6 +4,7 @@ import { CloudUpload, ExternalLink, FileJson, FileSpreadsheet, FileText, History
 import { useData } from '../lib/hooks';
 import { Button, Card, Field, Pill, SectionTitle, Segmented, Sheet, inputCls } from '../components/ui';
 import { Logo } from '../components/Logo';
+import { IS_DEMO } from '../data/seed';
 import { APP_NAME, APP_VERSION, BRAND, DEFAULT_YEAR } from '../lib/constants';
 import { ListEditors } from '../components/ListEditor';
 import { ImportPreview } from '../components/ImportPreview';
@@ -242,7 +243,8 @@ export default function Settings() {
       <SectionTitle>Sobre</SectionTitle>
       <Card className="space-y-2 text-center">
         <div className="flex justify-center"><Logo size={48} /></div>
-        <p className="font-bold">{APP_NAME} <span className="font-normal text-muted">v{APP_VERSION}</span></p>
+        <p className="font-bold">{APP_NAME}{IS_DEMO ? ' Demo' : ''} <span className="font-normal text-muted">v{APP_VERSION}</span></p>
+        {IS_DEMO && <p className="text-xs font-semibold text-warn">Dados fictícios, só para demonstração.</p>}
         <p className="text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'itens'} · dados guardados só neste aparelho{settings.driveConnected ? ' e no seu Google Drive' : ''}.</p>
         <a href={BRAND.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
           Feito por {BRAND.company} — medeiros.dev.br <ExternalLink size={14} />

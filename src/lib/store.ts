@@ -79,10 +79,30 @@ export function toggledStatus(it: Item): string {
   if (it.cat === 'obras') return it.status === DONE_WORK ? 'Em Andamento' : DONE_WORK;
   return it.status === DONE_PURCHASE ? PENDING_PURCHASE : DONE_PURCHASE;
 }
+/** Marca como comprado/concluído registrando quanto saiu de fato. */
+export async function markDone(id: string, paid: number | null, paidAt: string, installments: number | null): Promise<void> {
+  const it = await db.items.get(id);
+  if (!it) return;
+  await db.items.update(id, {
+    status: it.cat === 'obras' ? DONE_WORK : DONE_PURCHASE,
+    paid,
+    paidAt: paidAt || undefined,
+    installments: installments && installments > 1 ? Math.round(installments) : null,
+    updatedAt: Date.now(),
+  });
+  await touch();
+}
+
 export async function toggleDone(id: string): Promise<void> {
   const it = await db.items.get(id);
   if (!it) return;
   await db.items.update(id, { status: toggledStatus(it), updatedAt: Date.now() });
+  await touch();
+}
+
+/** Muda só o mês previsto (usado pelas sugestões do cronograma). */
+export async function setItemMonth(id: string, month: string): Promise<void> {
+  await db.items.update(id, { month, updatedAt: Date.now() });
   await touch();
 }
 

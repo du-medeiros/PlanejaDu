@@ -4,7 +4,7 @@ import { useData } from '../lib/hooks';
 import { Card, CheckCircle, Empty, Pill, Segmented, priorityTone, inputCls } from '../components/ui';
 import { agg, isDone, itemTotal, monthOptions, priorityRank } from '../lib/calc';
 import { brl, num } from '../lib/format';
-import { toggleDone } from '../lib/store';
+import { useMarkPurchase } from '../components/PurchaseSheet';
 import { useModals, useToast } from '../lib/ui-state';
 import { ItemEditor } from '../components/ItemEditor';
 import { APP_NAME, CATS, monthIndex } from '../lib/constants';
@@ -25,6 +25,7 @@ export default function Checklist() {
   const { items, lists, settings } = useData();
   const { open } = useModals();
   const toast = useToast();
+  const mark = useMarkPurchase();
   const [scope, setScope] = usePersisted<Scope>('pd-ck-scope', 'compras');
   const [group, setGroup] = usePersisted<Group>('pd-ck-group', 'room');
   const [room, setRoom] = usePersisted<string>('pd-ck-room', '');
@@ -76,7 +77,7 @@ export default function Checklist() {
 
   const row = (i: Item, isDoneRow = false) => (
     <div key={i.id} className="flex items-center gap-3 px-3 py-3">
-      <CheckCircle checked={isDone(i)} onToggle={() => void toggleDone(i.id)} label={isDone(i) ? 'Desfazer' : i.cat === 'obras' ? 'Marcar como concluído' : 'Marcar como comprado'} />
+      <CheckCircle checked={isDone(i)} onToggle={() => mark(i)} label={isDone(i) ? 'Desfazer' : i.cat === 'obras' ? 'Marcar como concluído' : 'Marcar como comprado'} />
       <button className="min-w-0 flex-1 text-left" onClick={() => open((close) => <ItemEditor itemId={i.id} onClose={close} />)}>
         <span className={`block [overflow-wrap:anywhere] text-[15px] font-semibold leading-snug ${isDoneRow ? 'text-muted line-through' : ''}`}>{i.name}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">

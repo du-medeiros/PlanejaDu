@@ -1,7 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">PlanejaDu</string>
-    <string name="title_activity_main">PlanejaDu</string>
+    <!-- app_name e title_activity_main vêm do build.gradle (resValue), para o build demo usar outro nome -->
     <string name="package_name">br.dev.medeiros.planejadu</string>
     <string name="custom_url_scheme">br.dev.medeiros.planejadu</string>
 </resources>

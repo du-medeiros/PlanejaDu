@@ -1,7 +1,12 @@
-import seed from './seed.json';
+import real from './seed.json';
+import demo from './demo.json';
 import type { Caps, Item, Lists } from '../lib/types';
 import { uid } from '../lib/format';
 import { DEFAULT_YEAR, monthsWithNo } from '../lib/constants';
+
+/** Build de demonstração (VITE_DEMO=1): dados fictícios no lugar dos reais. */
+export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
+const seed = (IS_DEMO ? demo : real) as typeof real;
 
 interface SeedItem {
   cat: Item['cat'];
@@ -17,6 +22,9 @@ interface SeedItem {
   priority: string;
   month: string;
   notes: string;
+  paid?: number | null;
+  paidAt?: string;
+  installments?: number | null;
 }
 
 export function seedLists(): Lists {
@@ -56,6 +64,9 @@ export function seedItems(): Item[] {
       status: s.status,
       priority: s.priority,
       month: s.month,
+      paid: s.paid ?? null,
+      paidAt: s.paidAt,
+      installments: s.installments ?? null,
       notes: s.notes,
       createdAt: now,
       updatedAt: now,

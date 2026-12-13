@@ -3,7 +3,7 @@ import { ArrowLeft, Search } from 'lucide-react';
 import { useData } from '../lib/hooks';
 import { matchesText } from '../lib/filter';
 import { ItemCard } from './ItemCard';
-import { toggleDone } from '../lib/store';
+import { useMarkPurchase } from './PurchaseSheet';
 import { brl } from '../lib/format';
 import { itemTotal } from '../lib/calc';
 import { Empty } from './ui';
@@ -11,6 +11,7 @@ import { Empty } from './ui';
 export function SearchOverlay({ onClose, onOpenItem }: { onClose: () => void; onOpenItem: (id: string) => void }) {
   const { items, lists } = useData();
   const [q, setQ] = useState('');
+  const mark = useMarkPurchase();
   const hits = useMemo(() => (q.trim() ? items.filter((i) => matchesText(i, q)) : []), [items, q]);
   return (
     <div className="anim-fade flex h-full flex-col bg-bg">
@@ -27,7 +28,7 @@ export function SearchOverlay({ onClose, onOpenItem }: { onClose: () => void; on
           <>
             <p className="mb-2 px-1 text-sm text-muted">{hits.length} {hits.length === 1 ? 'resultado' : 'resultados'} · {brl(hits.reduce((s, i) => s + itemTotal(i), 0))}</p>
             <div className="space-y-2">
-              {hits.map((i) => <ItemCard key={i.id} item={i} lists={lists} showCat onOpen={() => onOpenItem(i.id)} onToggle={() => void toggleDone(i.id)} />)}
+              {hits.map((i) => <ItemCard key={i.id} item={i} lists={lists} showCat onOpen={() => onOpenItem(i.id)} onToggle={() => mark(i)} />)}
             </div>
           </>
         )}

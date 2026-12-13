@@ -10,7 +10,8 @@ Feito por **[MedeirosDev](https://www.medeiros.dev.br)**.
 - **Parcelamento**: `10×` num item distribui o valor pelos meses seguintes, então o cronograma mostra o que realmente sai da conta por mês — inclusive virando o ano.
 - **Qualquer ano**: o ano do planejamento é configurável (Ajustes ou as setas do cronograma). Meses, filtros, cronograma e planilha exportada acompanham.
 - **Cronograma** com teto mensal editável, alerta de estouro e uma linha para o que cai fora do ano em foco. Tocar num mês abre os **lançamentos daquele mês** (compras e parcelas, com “parcela 3/6”), e um ano novo pode herdar os tetos do ano anterior num toque.
-- **Modo compras**: checklist por cômodo, com botão para **mandar a lista pronta no WhatsApp**.
+- **Modo compras**: checklist por cômodo, com botão para **mandar a lista pronta no WhatsApp**. Ao marcar um item, o app pergunta em um toque se saiu **pelo preço previsto ou por outro**, com data e parcelas.
+- **Sugestão do mês**: dentro de um mês com teto sobrando, o app lista itens sem mês que caberiam ali e move com um toque.
 - Filtros (cômodo, status, prioridade, plataforma, mês), busca global, link da loja, foto de referência e orçamentos.
 - Listas dinâmicas (cômodos, plataformas, categorias), tema claro/escuro, tudo em pt-BR e `R$`.
 - Dados iniciais = a planilha original (30 itens, R$ 14.232,69), com "Restaurar dados iniciais" e "Zerar o app".
@@ -25,6 +26,14 @@ Feito por **[MedeirosDev](https://www.medeiros.dev.br)**.
 | Excel | ExcelJS (importar/exportar `.xlsx` com fórmulas) |
 | Backup | Google Drive REST (`drive.appdata`, pasta privada do app) + login por Credential Manager |
 | CI | GitHub Actions (JDK 21, Node 22) |
+
+## Versão de demonstração
+
+Cada build gera também o **PlanejaDu Demo**, com dados fictícios de uma casa de exemplo — serve para mostrar o app sem expor os seus dados.
+
+- APK: `PlanejaDu-Demo.apk`, na mesma Release. Ele instala **lado a lado** com o app real (pacote `br.dev.medeiros.planejadu.demo`, nome "PlanejaDu Demo") e aparece com um aviso de demonstração no painel.
+- Site: o mesmo build vai para o **GitHub Pages** a cada push na `main` → `https://du-medeiros.github.io/PlanejaDu/`.
+  Para ligar, uma vez: *Settings → Pages → Build and deployment → Source: **GitHub Actions***. Enquanto estiver desligado, o job `pages` falha sozinho sem derrubar o build do APK.
 
 ## Baixar o APK
 
@@ -101,7 +110,8 @@ android/        projeto nativo Capacitor (MainActivity, assinatura, ícones, spl
 
 - O backup no Drive precisa da configuração única acima e de um aparelho com Google Play Services.
 - Fotos ficam no aparelho e entram no backup `.json`/Drive; fotos muito grandes são redimensionadas ao anexar.
-- Parcelas são distribuídas em meses cheios a partir do mês previsto (sem juros nem data de vencimento).
+- Parcelas são distribuídas em meses cheios a partir do mês previsto (sem juros nem data de vencimento). Compra parcelada com juros: registre o **total pago** no valor pago, que o app divide o valor certo.
+- O APK de demonstração não faz backup no Drive (o pacote `.demo` não está cadastrado no Google Cloud).
 
 ---
 

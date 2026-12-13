@@ -1,0 +1,437 @@
+{
+ "version": 1,
+ "lists": {
+  "rooms": [
+   {
+    "name": "ENTRADA",
+    "area": "Interna"
+   },
+   {
+    "name": "SALA",
+    "area": "Interna"
+   },
+   {
+    "name": "COZINHA",
+    "area": "Interna"
+   },
+   {
+    "name": "QUARTO CASAL",
+    "area": "Interna"
+   },
+   {
+    "name": "QUARTO SOLTEIRO",
+    "area": "Interna"
+   },
+   {
+    "name": "BANHEIRO",
+    "area": "Interna"
+   },
+   {
+    "name": "CORREDOR",
+    "area": "Interna"
+   },
+   {
+    "name": "ESCRITÓRIO",
+    "area": "Interna"
+   },
+   {
+    "name": "LAVANDERIA",
+    "area": "Interna"
+   },
+   {
+    "name": "CASA TODA",
+    "area": "Interna"
+   },
+   {
+    "name": "VARANDA",
+    "area": "Externa"
+   },
+   {
+    "name": "QUINTAL",
+    "area": "Externa"
+   },
+   {
+    "name": "GARAGEM",
+    "area": "Externa"
+   }
+  ],
+  "platforms": [
+   "Zigbee (Z2M / ZHA)",
+   "Wi-Fi (Local)",
+   "Sonoff / eWeLink",
+   "Tuya / Smart Life",
+   "Matter",
+   "Shelly"
+  ],
+  "priorities": [
+   "Alta",
+   "Média",
+   "Baixa"
+  ],
+  "serviceTypes": [
+   "Pintura",
+   "Elétrica",
+   "Hidráulica",
+   "Alvenaria",
+   "Marcenaria"
+  ],
+  "subcategories": [
+   "Móveis",
+   "Eletrodomésticos",
+   "Iluminação",
+   "Decoração",
+   "Área externa",
+   "Utensílios"
+  ]
+ },
+ "items": [
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Lâmpada inteligente RGB",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 4,
+   "unit": 59.9,
+   "status": "Falta Comprar",
+   "priority": "Alta",
+   "month": "Jan/27",
+   "notes": "Trilho da sala"
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Interruptor smart 2 teclas",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 3,
+   "unit": 89.9,
+   "status": "Falta Comprar",
+   "priority": "Alta",
+   "month": "Jan/27",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "ENTRADA",
+   "area": "Interna",
+   "name": "Fechadura digital com biometria",
+   "platform": "Wi-Fi (Local)",
+   "qty": 1,
+   "unit": 749.0,
+   "status": "Comprado",
+   "priority": "Alta",
+   "month": "Fev/27",
+   "notes": "Loja de exemplo",
+   "paid": 699.0,
+   "paidAt": "2027-02-14",
+   "installments": 6
+  },
+  {
+   "cat": "automacao",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Câmera interna 360°",
+   "platform": "Wi-Fi (Local)",
+   "qty": 2,
+   "unit": 199.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Mar/27",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "CORREDOR",
+   "area": "Interna",
+   "name": "Sensor de presença",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 3,
+   "unit": 69.9,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "ESCRITÓRIO",
+   "area": "Interna",
+   "name": "Hub Zigbee",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 1,
+   "unit": 349.0,
+   "status": "Comprado",
+   "priority": "Alta",
+   "month": "Jan/27",
+   "notes": "",
+   "paid": 349.0,
+   "paidAt": "2027-01-20"
+  },
+  {
+   "cat": "automacao",
+   "room": "QUARTO CASAL",
+   "area": "Interna",
+   "name": "Sensor de abertura de porta/janela",
+   "platform": "Zigbee (Z2M / ZHA)",
+   "qty": 5,
+   "unit": 39.9,
+   "status": "Falta Comprar",
+   "priority": "Baixa",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Tomada inteligente",
+   "platform": "Sonoff / eWeLink",
+   "qty": 4,
+   "unit": 54.9,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Abr/27",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "QUINTAL",
+   "area": "Externa",
+   "name": "Controlador de irrigação",
+   "platform": "Tuya / Smart Life",
+   "qty": 1,
+   "unit": 429.0,
+   "status": "Falta Comprar",
+   "priority": "Baixa",
+   "month": "Set/27",
+   "notes": ""
+  },
+  {
+   "cat": "automacao",
+   "room": "ENTRADA",
+   "area": "Interna",
+   "name": "Campainha com vídeo",
+   "platform": "Wi-Fi (Local)",
+   "qty": 1,
+   "unit": 399.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Mai/27",
+   "notes": "",
+   "installments": 3
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Interna",
+   "name": "Pintura interna completa",
+   "subtype": "Pintura",
+   "qty": 1,
+   "unit": 1200.0,
+   "labor": 1800.0,
+   "status": "Planejado",
+   "priority": "Alta",
+   "month": "Mar/27",
+   "notes": "Dois demãos"
+  },
+  {
+   "cat": "obras",
+   "room": "QUINTAL",
+   "area": "Externa",
+   "name": "Pintura externa e muro",
+   "subtype": "Pintura",
+   "qty": 1,
+   "unit": 800.0,
+   "labor": 1200.0,
+   "status": "Planejado",
+   "priority": "Média",
+   "month": "Ago/27",
+   "notes": ""
+  },
+  {
+   "cat": "obras",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Troca do piso",
+   "subtype": "Alvenaria",
+   "qty": 18,
+   "unit": 68.0,
+   "labor": 1400.0,
+   "status": "Orçando",
+   "priority": "Alta",
+   "month": "Jun/27",
+   "notes": "18 m²"
+  },
+  {
+   "cat": "obras",
+   "room": "CASA TODA",
+   "area": "Interna",
+   "name": "Revisão elétrica geral",
+   "subtype": "Elétrica",
+   "qty": 1,
+   "unit": 450.0,
+   "labor": 900.0,
+   "status": "Concluído",
+   "priority": "Alta",
+   "month": "Jan/27",
+   "notes": "",
+   "paid": 1250.0,
+   "paidAt": "2027-01-28"
+  },
+  {
+   "cat": "obras",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Armário planejado",
+   "subtype": "Marcenaria",
+   "qty": 1,
+   "unit": 4200.0,
+   "labor": 0.0,
+   "status": "Planejado",
+   "priority": "Média",
+   "month": "Jul/27",
+   "notes": "",
+   "installments": 10
+  },
+  {
+   "cat": "obras",
+   "room": "BANHEIRO",
+   "area": "Interna",
+   "name": "Conserto de vazamento",
+   "subtype": "Hidráulica",
+   "qty": 1,
+   "unit": 120.0,
+   "labor": 350.0,
+   "status": "Concluído",
+   "priority": "Alta",
+   "month": "Fev/27",
+   "notes": "",
+   "paid": 520.0,
+   "paidAt": "2027-02-03"
+  },
+  {
+   "cat": "itens",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Sofá retrátil 3 lugares",
+   "subtype": "Móveis",
+   "qty": 1,
+   "unit": 2490.0,
+   "status": "Falta Comprar",
+   "priority": "Alta",
+   "month": "Mai/27",
+   "notes": "",
+   "installments": 10
+  },
+  {
+   "cat": "itens",
+   "room": "SALA",
+   "area": "Interna",
+   "name": "Mesa de jantar 6 lugares",
+   "subtype": "Móveis",
+   "qty": 1,
+   "unit": 1890.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Jun/27",
+   "notes": ""
+  },
+  {
+   "cat": "itens",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Geladeira frost free",
+   "subtype": "Eletrodomésticos",
+   "qty": 1,
+   "unit": 3499.0,
+   "status": "Falta Comprar",
+   "priority": "Alta",
+   "month": "Abr/27",
+   "notes": "",
+   "installments": 12
+  },
+  {
+   "cat": "itens",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Micro-ondas",
+   "subtype": "Eletrodomésticos",
+   "qty": 1,
+   "unit": 649.0,
+   "status": "Comprado",
+   "priority": "Média",
+   "month": "Fev/27",
+   "notes": "",
+   "paid": 579.0,
+   "paidAt": "2027-02-20"
+  },
+  {
+   "cat": "itens",
+   "room": "COZINHA",
+   "area": "Interna",
+   "name": "Luminária pendente",
+   "subtype": "Iluminação",
+   "qty": 3,
+   "unit": 149.0,
+   "status": "Falta Comprar",
+   "priority": "Baixa",
+   "month": "A Definir",
+   "notes": ""
+  },
+  {
+   "cat": "itens",
+   "room": "QUARTO CASAL",
+   "area": "Interna",
+   "name": "Cortina blackout",
+   "subtype": "Decoração",
+   "qty": 2,
+   "unit": 320.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Jul/27",
+   "notes": ""
+  },
+  {
+   "cat": "itens",
+   "room": "QUINTAL",
+   "area": "Externa",
+   "name": "Churrasqueira a bafo",
+   "subtype": "Área externa",
+   "qty": 1,
+   "unit": 890.0,
+   "status": "Falta Comprar",
+   "priority": "Baixa",
+   "month": "Out/27",
+   "notes": ""
+  },
+  {
+   "cat": "itens",
+   "room": "ESCRITÓRIO",
+   "area": "Interna",
+   "name": "Cadeira ergonômica",
+   "subtype": "Móveis",
+   "qty": 1,
+   "unit": 1190.0,
+   "status": "Falta Comprar",
+   "priority": "Média",
+   "month": "Set/27",
+   "notes": ""
+  }
+ ],
+ "caps": {
+  "Jan/27": 3000,
+  "Fev/27": 3000,
+  "Mar/27": 3000,
+  "Abr/27": 3000,
+  "Mai/27": 3000,
+  "Jun/27": 3000,
+  "Jul/27": 3000,
+  "Ago/27": 3000,
+  "Set/27": 3000,
+  "Out/27": 3000,
+  "Nov/27": 3000,
+  "Dez/27": 3000,
+  "A Definir": 0
+ }
+}

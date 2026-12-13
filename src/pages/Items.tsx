@@ -9,7 +9,7 @@ import { Button, Empty, Field, Sheet, inputCls } from '../components/ui';
 import { CATS, CAT_ORDER, PURCHASE_STATUSES, WORK_STATUSES } from '../lib/constants';
 import { brl } from '../lib/format';
 import { agg, monthOptions } from '../lib/calc';
-import { toggleDone } from '../lib/store';
+import { useMarkPurchase } from '../components/PurchaseSheet';
 import type { Cat } from '../lib/types';
 
 const SORTS: { value: Filters['sort']; label: string }[] = [
@@ -63,6 +63,7 @@ function FilterSheet({ onClose }: { onClose: () => void }) {
 export default function Items() {
   const { items, lists } = useData();
   const { open } = useModals();
+  const mark = useMarkPurchase();
   const [f, set] = useFilters();
   const list = useMemo(() => applyFilters(items, f, lists), [items, f, lists]);
   const a = useMemo(() => agg(list), [list]);
@@ -135,7 +136,7 @@ export default function Items() {
                 </h3>
               )}
               <div className="space-y-2">
-                {g.items.map((i) => <ItemCard key={i.id} item={i} lists={lists} showCat={f.cat === 'all'} onOpen={() => openEditor(i.id)} onToggle={() => void toggleDone(i.id)} />)}
+                {g.items.map((i) => <ItemCard key={i.id} item={i} lists={lists} showCat={f.cat === 'all'} onOpen={() => openEditor(i.id)} onToggle={() => mark(i)} />)}
               </div>
             </section>
           ))
