@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudUpload, ExternalLink, FileJson, FileSpreadsheet, FileText, History, Loader2, LogOut, Minus, Plus, RotateCcw, Trash2, Undo2, Upload } from 'lucide-react';
+import { BellRing, CloudUpload, ExternalLink, FileJson, FileSpreadsheet, FileText, History, LineChart, Loader2, LogOut, Minus, Plus, RotateCcw, Trash2, Undo2, Upload } from 'lucide-react';
 import { useData } from '../lib/hooks';
 import { Button, Card, Field, Pill, SectionTitle, Segmented, Sheet, inputCls } from '../components/ui';
 import { Logo } from '../components/Logo';
@@ -9,7 +9,8 @@ import { APP_NAME, APP_VERSION, BRAND, DEFAULT_YEAR } from '../lib/constants';
 import { ListEditors } from '../components/ListEditor';
 import { ImportPreview } from '../components/ImportPreview';
 import { useConfirm, useModals, useToast } from '../lib/ui-state';
-import { clearAllItems, dumpAll, getUndo, resetToSeed, restoreAll, snapshotForUndo, undoLast, updateSettings, validateBackup } from '../lib/store';
+import { clearAllItems, clearHistory, dumpAll, getUndo, resetToSeed, restoreAll, snapshotForUndo, undoLast, updateSettings, validateBackup } from '../lib/store';
+import { notificationsAllowed } from '../lib/notify';
 import { applyImportPlan } from '../lib/import-apply';
 import { parseWorkbook } from '../lib/xlsx-import';
 import { buildWorkbook } from '../lib/xlsx-export';
@@ -125,7 +126,8 @@ function DriveCard() {
 }
 
 export default function Settings() {
-  const { settings, items, lists, caps } = useData();
+  const { settings, items, lists, caps, history } = useData();
+  const native = isNative();
   const toast = useToast();
   const confirm = useConfirm();
   const { open } = useModals();
@@ -193,6 +195,11 @@ export default function Settings() {
     await clearAllItems(true);
     toast('App zerado', 'info');
   };
+  const doClearHistory = async () => {
+    if (!(await confirm({ title: 'Limpar histórico?', message: 'Apaga os retratos mensais usados no gráfico de evolução. Os itens não são afetados.', confirmLabel: 'Limpar', danger: true }))) return;
+    await clearHistory();
+    toast('Histórico limpo', 'info');
+  };
   const doUndo = async () => {
     if (!undo) return;
     if (!(await confirm({ title: 'Desfazer última operação?', message: `Volta ao estado de antes de “${undo.label}” (${dateTimeBR(undo.at)}).`, confirmLabel: 'Desfazer' }))) return;
@@ -218,6 +225,26 @@ export default function Settings() {
         </div>
       </Card>
 
+      <Card className="mt-3 flex items-center justify-between gap-3 !py-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 font-semibold"><BellRing size={16} className="text-accent" /> Lembrete mensal</p>
+          <p className="text-xs text-muted">{native ? 'No dia 1º de cada mês, avisa o que está previsto e se passou do teto.' : 'Só no app Android instalado.'}</p>
+        </div>
+        <input
+          type="checkbox"
+          aria-label="Lembrete mensal"
+          className="size-6 shrink-0 accent-[var(--accent)]"
+          disabled={!native}
+          checked={settings.notifyMonthly}
+          onChange={(e) => void (async () => {
+            if (!e.target.checked) return updateSettings({ notifyMonthly: false }, { silent: true });
+            if (!(await notificationsAllowed())) return toast('Permita as notificações do PlanejaDu nas configurações do Android.', 'error');
+            await updateSettings({ notifyMonthly: true }, { silent: true });
+            toast('Lembrete mensal ligado', 'ok');
+          })()}
+        />
+      </Card>
+
       <SectionTitle>Excel, backup e exportação</SectionTitle>
       <input ref={fileRef} type="file" hidden accept=".xlsx,.xlsm,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       <Card className="divide-y divide-line !p-0">
@@ -237,6 +264,7 @@ export default function Settings() {
       <Card className="divide-y divide-line !p-0">
         {undo && <Row icon={<Undo2 size={20} />} title="Desfazer última operação em lote" desc={`${undo.label} · ${dateTimeBR(undo.at)}`} onClick={() => void doUndo()} />}
         <Row icon={<RotateCcw size={20} />} title="Restaurar dados iniciais" desc="Volta ao conteúdo da planilha original (30 itens, listas e tetos)" onClick={() => void doReset()} />
+        {history.length > 0 && <Row icon={<LineChart size={20} />} title="Limpar histórico de evolução" desc={`${history.length} ${history.length === 1 ? 'mês guardado' : 'meses guardados'}`} onClick={() => void doClearHistory()} />}
         <Row danger icon={<Trash2 size={20} />} title="Zerar o app" desc="Apaga todos os itens, fotos e tetos" onClick={() => void doClear()} />
       </Card>
 

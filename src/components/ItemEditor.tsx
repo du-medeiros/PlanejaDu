@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
-import { Camera, Copy, ExternalLink, ImageOff, Trash2 } from 'lucide-react';
+import { Camera, Copy, ExternalLink, FileText, Paperclip, Trash2, X } from 'lucide-react';
 import { Button, Field, Segmented, Sheet, inputCls } from './ui';
 import { useData, usePhotoUrl } from '../lib/hooks';
+import { openAttachment } from '../lib/files';
 import { CATS, CAT_ORDER, defaultStatus, doneStatus, isDoneStatus, monthsOf, NO_MONTH, statusesFor } from '../lib/constants';
-import type { Area, Cat, Item } from '../lib/types';
+import type { Area, Attachment, Cat, Item } from '../lib/types';
 import { brl, parseMoney, uid } from '../lib/format';
-import { cashFlow, itemTotal } from '../lib/calc';
+import { cashFlow, installmentTotal, itemInterest, itemTotal } from '../lib/calc';
 import { db } from '../lib/db';
-import { deleteItem, duplicateItem, resizeImage, saveItem, savePhoto } from '../lib/store';
+import { deleteItem, duplicateItem, saveAttachment, saveItem } from '../lib/store';
 import { useConfirm, useToast } from '../lib/ui-state';
 
 interface Draft {
@@ -26,13 +27,35 @@ interface Draft {
   paid: string;
   paidAt: string;
   installments: string;
+  instValue: string;
   notes: string;
   url: string;
-  photoId: string | null;
+  attachments: Attachment[];
 }
 
 const s = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 const INSTALLMENT_OPTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 24, 36, 48];
+
+function AttachmentRow({ att, onRemove }: { att: Attachment; onRemove: () => void }) {
+  const url = usePhotoUrl(att.id);
+  const img = att.type.startsWith('image/');
+  return (
+    <li className="flex items-center gap-3 rounded-xl border border-line bg-card p-2">
+      <button type="button" onClick={() => void openAttachment(att)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        {img && url ? (
+          <img src={url} alt={att.name} className="size-14 shrink-0 rounded-lg object-cover" />
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><FileText size={22} /></span>
+        )}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{att.name}</span>
+          <span className="text-xs text-muted">{img ? 'Imagem' : att.type.includes('pdf') ? 'PDF' : 'Arquivo'}{att.size ? ` · ${Math.max(1, Math.round(att.size / 1024))} KB` : ''}</span>
+        </span>
+      </button>
+      <button type="button" aria-label={`Remover ${att.name}`} onClick={onRemove} className="grid size-10 shrink-0 place-items-center rounded-lg text-muted active:bg-card2"><X size={18} /></button>
+    </li>
+  );
+}
 
 export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: string; newCat?: Cat; presetRoom?: string; onClose: () => void }) {
   const { items, lists, settings } = useData();
@@ -40,6 +63,7 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
   const confirm = useConfirm();
   const existing = useMemo(() => items.find((i) => i.id === itemId), [items, itemId]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const docRef = useRef<HTMLInputElement>(null);
   const newPhotos = useRef<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -50,7 +74,8 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
         cat: existing.cat, room: existing.room, area: existing.area, name: existing.name, platform: existing.platform ?? '', subtype: existing.subtype ?? '',
         qty: s(existing.qty), unit: s(existing.unit), labor: s(existing.labor), status: existing.status, priority: existing.priority, month: existing.month,
         paid: s(existing.paid), paidAt: existing.paidAt ?? '', installments: existing.installments && existing.installments > 1 ? String(existing.installments) : '',
-        notes: existing.notes, url: existing.url ?? '', photoId: existing.photoId ?? null,
+        instValue: s(existing.installmentValue),
+        notes: existing.notes, url: existing.url ?? '', attachments: [...(existing.attachments ?? [])],
       };
     }
     const cat = newCat ?? 'itens';
@@ -58,11 +83,10 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
     return {
       cat, room, area: lists.rooms.find((r) => r.name === room)?.area ?? 'Interna', name: '', platform: '', subtype: '', qty: '1', unit: '', labor: '',
       status: defaultStatus(cat), priority: lists.priorities[1] ?? lists.priorities[0] ?? '', month: NO_MONTH,
-      paid: '', paidAt: '', installments: '', notes: '', url: '', photoId: null,
+      paid: '', paidAt: '', installments: '', instValue: '', notes: '', url: '', attachments: [],
     };
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-  const photoUrl = usePhotoUrl(d.photoId);
 
   const toItem = (): Item => {
     const now = Date.now();
@@ -84,22 +108,24 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
       paid: parseMoney(d.paid),
       paidAt: d.paidAt || undefined,
       installments: Math.round(parseMoney(d.installments) ?? 1) > 1 ? Math.round(parseMoney(d.installments)!) : null,
+      installmentValue: Math.round(parseMoney(d.installments) ?? 1) > 1 ? parseMoney(d.instValue) : null,
       notes: d.notes.trim(),
       url: d.url.trim() || undefined,
-      photoId: d.photoId,
+      photoId: null,
+      attachments: d.attachments,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
   };
   const total = itemTotal(toItem());
 
-  const cleanupNewPhotos = async (keep: string | null) => {
-    const drop = newPhotos.current.filter((id) => id !== keep);
+  const cleanupNewPhotos = async (keep: string[]) => {
+    const drop = newPhotos.current.filter((id) => !keep.includes(id));
     if (drop.length) await db.photos.bulkDelete(drop);
   };
 
   const close = async () => {
-    await cleanupNewPhotos(existing?.photoId ?? null);
+    await cleanupNewPhotos((existing?.attachments ?? []).map((a) => a.id));
     onClose();
   };
 
@@ -108,7 +134,7 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
     setBusy(true);
     try {
       await saveItem(toItem());
-      await cleanupNewPhotos(d.photoId);
+      await cleanupNewPhotos(d.attachments.map((a) => a.id));
       toast(existing ? 'Item atualizado' : 'Item adicionado', 'ok');
       onClose();
     } catch (e) {
@@ -133,21 +159,25 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
     onClose();
   };
 
-  const pickPhoto = async (f: File | undefined) => {
+  const addFile = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const id = await savePhoto(await resizeImage(f));
-      newPhotos.current.push(id);
-      set('photoId', id);
+      const a = await saveAttachment(f);
+      newPhotos.current.push(a.id);
+      setD((x) => ({ ...x, attachments: [...x.attachments, a] }));
     } catch (e) {
       setErr((e as Error).message);
     }
   };
+  const removeFile = (id: string) => setD((x) => ({ ...x, attachments: x.attachments.filter((a) => a.id !== id) }));
 
   const year = settings.year;
   const monthOpts = useMemo(() => [...monthsOf(year), ...monthsOf(year + 1), NO_MONTH], [year]);
   const parcels = useMemo(() => cashFlow(toItem()), [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const paidNum = parseMoney(d.paid);
+  const nParc = Math.round(parseMoney(d.installments) ?? 1);
+  const semJuros = nParc > 1 ? brl(total / nParc).replace('R$ ', '') : '';
+  const juros = itemInterest(toItem());
   const curInst = Math.round(parseMoney(d.installments) ?? 1);
   const instOpts = curInst > 1 && !INSTALLMENT_OPTS.includes(curInst) ? [curInst, ...INSTALLMENT_OPTS].sort((a, b) => a - b) : INSTALLMENT_OPTS;
   const statuses = statusesFor(d.cat);
@@ -258,6 +288,16 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
       {parcels.length === 1 && d.installments && (
         <p className="-mt-1 mb-3 text-xs font-semibold text-warn">Escolha o mês previsto para o cronograma distribuir as parcelas.</p>
       )}
+      {d.installments && (
+        <Field label="Valor de cada parcela (R$)" hint="Preencha quando há juros. Vazio divide o valor sem juros.">
+          <input className={inputCls} inputMode="decimal" value={d.instValue} onChange={(e) => set('instValue', e.target.value)} placeholder={semJuros} />
+        </Field>
+      )}
+      {juros !== 0 && (
+        <p className={`-mt-1 mb-3 text-xs font-semibold ${juros > 0 ? 'text-warn' : 'text-ok'}`}>
+          Total parcelado {brl(installmentTotal(toItem()) ?? 0)} · {juros > 0 ? `juros de ${brl(juros)}` : `desconto de ${brl(-juros)}`}
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Valor pago (R$)">
@@ -291,15 +331,18 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
         <textarea className={`${inputCls} min-h-24`} value={d.notes} onChange={(e) => set('notes', e.target.value)} />
       </Field>
 
-      <Field label="Foto de referência ou orçamento">
-        {photoUrl ? (
-          <div className="relative overflow-hidden rounded-2xl border border-line">
-            <img src={photoUrl} alt="Foto de referência" className="max-h-64 w-full object-contain bg-card2" />
-            <button aria-label="Remover foto" onClick={() => set('photoId', null)} className="absolute right-2 top-2 grid size-10 place-items-center rounded-full bg-black/60 text-white"><ImageOff size={18} /></button>
-          </div>
-        ) : null}
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-        <Button variant="ghost" full className="mt-2" onClick={() => fileRef.current?.click()}><Camera size={18} /> {photoUrl ? 'Trocar foto' : 'Tirar ou escolher foto'}</Button>
+      <Field label="Anexos (fotos e orçamentos em PDF)">
+        {d.attachments.length > 0 && (
+          <ul className="mb-2 space-y-2">
+            {d.attachments.map((a) => <AttachmentRow key={a.id} att={a} onRemove={() => removeFile(a.id)} />)}
+          </ul>
+        )}
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void addFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={docRef} type="file" accept="application/pdf,image/*" hidden onChange={(e) => { void addFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="ghost" onClick={() => fileRef.current?.click()}><Camera size={18} /> Foto</Button>
+          <Button variant="ghost" onClick={() => docRef.current?.click()}><Paperclip size={18} /> Arquivo</Button>
+        </div>
       </Field>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import { db, DEFAULT_SETTINGS, getCaps, getLists, getMeta, getSettings, setMeta } from './db';
-import type { BackupFile, Caps, Item, Lists, RoomDef, Settings, Area } from './types';
-import { seedCaps, seedItems, seedLists } from '../data/seed';
+import type { Attachment, BackupFile, Caps, HistoryPoint, Item, Lists, RoomDef, Settings, Area } from './types';
+import { IS_DEMO, seedCaps, seedItems, seedLists } from '../data/seed';
 import { clampYear, DEFAULT_YEAR, DONE_PURCHASE, DONE_WORK, monthsOf, monthsWithNo, PENDING_PURCHASE } from './constants';
 import { uid } from './format';
 
@@ -26,14 +26,30 @@ export async function initDb(): Promise<void> {
       await setMeta('lists', seedLists());
       await setMeta('caps', seedCaps());
       await setMeta('settings', DEFAULT_SETTINGS);
+      if (IS_DEMO) await setMeta('history', demoHistory());
       await setMeta('initialized', true);
     });
   }
+  await migrateAttachments();
   try {
     await navigator.storage?.persist?.();
   } catch {
     /* ignora */
   }
+}
+
+/** Histórico fictício (só no build de demonstração) para ilustrar o gráfico de evolução. */
+function demoHistory(): HistoryPoint[] {
+  const hoje = new Date();
+  const planned = 28631.1;
+  return [0, 1, 2, 3, 4].map((k) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - (4 - k), 1);
+    const spent = [420, 1170, 1749, 2818, 3397][k];
+    return {
+      ym: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      planned, spent, pending: Math.round((planned - spent) * 100) / 100, count: 24, at: d.getTime(),
+    };
+  });
 }
 
 /* ───────────── itens ───────────── */
@@ -47,14 +63,18 @@ export async function saveItem(item: Item): Promise<void> {
   const next: Item = { ...item, updatedAt: Date.now() };
   if (!prev) next.order = await nextOrder(item.cat);
   await db.items.put(next);
-  if (prev?.photoId && prev.photoId !== next.photoId) await db.photos.delete(prev.photoId);
+  const keep = new Set((next.attachments ?? []).map((a) => a.id));
+  const drop = (prev?.attachments ?? []).map((a) => a.id).filter((id) => !keep.has(id));
+  if (prev?.photoId && prev.photoId !== next.photoId) drop.push(prev.photoId);
+  if (drop.length) await db.photos.bulkDelete(drop);
   await touch();
 }
 
 export async function deleteItem(id: string): Promise<void> {
   const it = await db.items.get(id);
   await db.items.delete(id);
-  if (it?.photoId) await db.photos.delete(it.photoId);
+  const ids = [...(it?.attachments ?? []).map((a) => a.id), ...(it?.photoId ? [it.photoId] : [])];
+  if (ids.length) await db.photos.bulkDelete(ids);
   await touch();
 }
 
@@ -66,6 +86,7 @@ export async function duplicateItem(id: string): Promise<string | null> {
     id: uid(),
     name: `${it.name} (cópia)`,
     photoId: null,
+    attachments: [],
     order: await nextOrder(it.cat),
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -80,7 +101,7 @@ export function toggledStatus(it: Item): string {
   return it.status === DONE_PURCHASE ? PENDING_PURCHASE : DONE_PURCHASE;
 }
 /** Marca como comprado/concluído registrando quanto saiu de fato. */
-export async function markDone(id: string, paid: number | null, paidAt: string, installments: number | null): Promise<void> {
+export async function markDone(id: string, paid: number | null, paidAt: string, installments: number | null, installmentValue: number | null = null): Promise<void> {
   const it = await db.items.get(id);
   if (!it) return;
   await db.items.update(id, {
@@ -88,6 +109,7 @@ export async function markDone(id: string, paid: number | null, paidAt: string, 
     paid,
     paidAt: paidAt || undefined,
     installments: installments && installments > 1 ? Math.round(installments) : null,
+    installmentValue: installments && installments > 1 ? installmentValue : null,
     updatedAt: Date.now(),
   });
   await touch();
@@ -106,11 +128,31 @@ export async function setItemMonth(id: string, month: string): Promise<void> {
   await touch();
 }
 
-/* ───────────── fotos ───────────── */
+/* ───────────── anexos (fotos e PDFs) ───────────── */
+export const MAX_ATTACHMENT = 10 * 1024 * 1024;
+
 export async function savePhoto(blob: Blob): Promise<string> {
   const id = uid();
   await db.photos.put({ id, blob });
   return id;
+}
+
+/** Guarda um anexo (imagem já redimensionada ou arquivo como veio) e devolve os metadados. */
+export async function saveAttachment(file: File): Promise<Attachment> {
+  const isImg = file.type.startsWith('image/');
+  const blob = isImg ? await resizeImage(file) : file;
+  if (blob.size > MAX_ATTACHMENT) throw new Error('Arquivo grande demais (limite de 10 MB).');
+  const id = await savePhoto(blob);
+  return { id, name: file.name || (isImg ? 'Foto' : 'Arquivo'), type: isImg ? 'image/jpeg' : file.type || 'application/octet-stream', size: blob.size };
+}
+
+export const attachmentsOf = (i: Item): Attachment[] => i.attachments ?? [];
+
+/** Converte o campo antigo photoId em anexo (roda uma vez). */
+async function migrateAttachments(): Promise<void> {
+  const olds = (await db.items.toArray()).filter((i) => i.photoId && !i.attachments?.length);
+  if (!olds.length) return;
+  await db.items.bulkPut(olds.map((i) => ({ ...i, attachments: [{ id: i.photoId!, name: 'Foto', type: 'image/jpeg' }], photoId: null })));
 }
 
 export async function resizeImage(file: Blob, max = 1280, quality = 0.8): Promise<Blob> {
@@ -257,6 +299,26 @@ export async function updateSettings(patch: Partial<Settings>, opts: { silent?: 
   if (!opts.silent) await touch();
 }
 
+/* ───────────── histórico mensal ───────────── */
+export const getHistory = () => getMeta<HistoryPoint[]>('history');
+
+/** Guarda (ou atualiza) o retrato do mês corrente. Não dispara backup sozinho. */
+export async function recordHistory(p: Omit<HistoryPoint, 'at'>): Promise<void> {
+  const list = [...((await getHistory()) ?? [])];
+  const i = list.findIndex((h) => h.ym === p.ym);
+  const igual = i >= 0 && list[i].planned === p.planned && list[i].spent === p.spent && list[i].pending === p.pending && list[i].count === p.count;
+  if (igual) return;
+  const rec: HistoryPoint = { ...p, at: Date.now() };
+  if (i >= 0) list[i] = rec;
+  else list.push(rec);
+  list.sort((a, b) => a.ym.localeCompare(b.ym));
+  await setMeta('history', list.slice(-36));
+}
+
+export async function clearHistory(): Promise<void> {
+  await setMeta('history', []);
+}
+
 /* ───────────── dump / restore (JSON) ───────────── */
 function blobToDataUrl(b: Blob): Promise<string> {
   return new Promise((res, rej) => {
@@ -268,15 +330,20 @@ function blobToDataUrl(b: Blob): Promise<string> {
 }
 
 export async function dumpAll(withPhotos = true): Promise<BackupFile> {
-  const [items, lists, caps, settings] = await Promise.all([
+  const [items, lists, caps, settings, history] = await Promise.all([
     db.items.orderBy('order').toArray(),
     getLists(),
     getCaps(),
     getSettings(),
+    getHistory(),
   ]);
   const photos: BackupFile['photos'] = [];
   if (withPhotos) {
-    const ids = new Set(items.map((i) => i.photoId).filter(Boolean) as string[]);
+    const ids = new Set<string>();
+    for (const i of items) {
+      if (i.photoId) ids.add(i.photoId);
+      for (const a of i.attachments ?? []) ids.add(a.id);
+    }
     for (const p of await db.photos.toArray()) {
       if (ids.has(p.id)) photos.push({ id: p.id, dataUrl: await blobToDataUrl(p.blob) });
     }
@@ -288,8 +355,9 @@ export async function dumpAll(withPhotos = true): Promise<BackupFile> {
     items,
     lists: lists!,
     caps: caps!,
-    settings: { theme: settings.theme, autoBackup: settings.autoBackup, year: settings.year },
+    settings: { theme: settings.theme, autoBackup: settings.autoBackup, year: settings.year, notifyMonthly: settings.notifyMonthly },
     photos,
+    history: history ?? [],
   };
 }
 
@@ -320,6 +388,7 @@ export async function restoreAll(raw: unknown): Promise<void> {
       ...(typeof b.settings?.autoBackup === 'boolean' ? { autoBackup: b.settings.autoBackup } : {}),
       ...(typeof b.settings?.year === 'number' ? { year: clampYear(b.settings.year) } : {}),
     });
+    if (Array.isArray(b.history)) await setMeta('history', b.history);
     await setMeta('initialized', true);
   });
   await touch();

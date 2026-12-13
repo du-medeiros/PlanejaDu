@@ -1,4 +1,6 @@
 import { Capacitor } from '@capacitor/core';
+import { db } from './db';
+import type { Attachment } from './types';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
@@ -53,4 +55,17 @@ export async function saveFile(filename: string, data: BlobPart, mime: string): 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return 'downloaded';
+}
+
+/** Abre um anexo: no Android pela folha de compartilhamento, na web em outra aba. */
+export async function openAttachment(att: Attachment): Promise<void> {
+  const rec = await db.photos.get(att.id);
+  if (!rec) throw new Error('Anexo não encontrado.');
+  if (isNative()) {
+    await saveFile(att.name || 'anexo', rec.blob, att.type || 'application/octet-stream');
+    return;
+  }
+  const url = URL.createObjectURL(rec.blob);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

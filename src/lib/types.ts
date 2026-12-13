@@ -28,11 +28,22 @@ export interface Item {
   paidAt?: string;
   /** parcelas: 1 ou vazio = à vista. O cronograma distribui o valor a partir do mês previsto. */
   installments?: number | null;
+  /** valor de cada parcela quando há juros (vazio = divide o valor sem juros) */
+  installmentValue?: number | null;
+  /** anexos: fotos e orçamentos em PDF */
+  attachments?: Attachment[];
   notes: string;
   url?: string;
   photoId?: string | null;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  type: string;
+  size?: number;
 }
 
 export interface RoomDef {
@@ -54,6 +65,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface Settings {
   theme: ThemeMode;
+  /** lembrete mensal do que está previsto (Android) */
+  notifyMonthly: boolean;
   /** ano do planejamento em foco (o app não é preso a um ano) */
   year: number;
   driveClientId: string;
@@ -79,4 +92,17 @@ export interface BackupFile {
   caps: Caps;
   settings: Partial<Settings>;
   photos: { id: string; dataUrl: string }[];
+  /** histórico mensal — ausente em backups antigos */
+  history?: HistoryPoint[];
+}
+
+/** Retrato mensal para o gráfico de evolução. */
+export interface HistoryPoint {
+  /** aaaa-mm */
+  ym: string;
+  planned: number;
+  spent: number;
+  pending: number;
+  count: number;
+  at: number;
 }

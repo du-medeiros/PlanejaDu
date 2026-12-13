@@ -17,17 +17,21 @@ export function PurchaseSheet({ item, onClose }: { item: Item; onClose: () => vo
   const [valor, setValor] = useState('');
   const [data, setData] = useState(stamp());
   const [inst, setInst] = useState(item.installments && item.installments > 1 ? String(item.installments) : '');
+  const [instValue, setInstValue] = useState(item.installmentValue ? String(item.installmentValue).replace('.', ',') : '');
   const [busy, setBusy] = useState(false);
 
   const digitado = parseMoney(valor);
   const pago = digitado ?? prev;
   const dif = pago - prev;
   const parcelas = Math.round(parseMoney(inst) ?? 1);
+  const parcelaManual = parcelas > 1 ? parseMoney(instValue) : null;
+  const parcelaValor = parcelaManual ?? pago / parcelas;
+  const juros = parcelaManual ? Math.round((parcelaManual * parcelas - pago) * 100) / 100 : 0;
 
   const confirmar = async () => {
     setBusy(true);
     try {
-      await markDone(item.id, pago, data, parcelas);
+      await markDone(item.id, pago, data, parcelas, parcelas > 1 ? parseMoney(instValue) : null);
       toast(obra ? 'Marcado como concluído' : `Comprado por ${brl(pago)}`, 'ok');
       onClose();
     } finally {
@@ -76,9 +80,15 @@ export function PurchaseSheet({ item, onClose }: { item: Item; onClose: () => vo
         </Field>
       </div>
       {parcelas > 1 && (
-        <p className="-mt-1 flex items-center gap-1.5 text-xs text-muted">
-          <CreditCard size={13} /> {parcelas}× de <b className="text-ink">{brl(pago / parcelas)}</b> a partir de {item.month}.
-        </p>
+        <>
+          <Field label="Valor de cada parcela (R$)" hint="Preencha quando há juros. Vazio divide o valor sem juros.">
+            <input className={inputCls} inputMode="decimal" value={instValue} onChange={(e) => setInstValue(e.target.value)} placeholder={brl(pago / parcelas).replace('R$ ', '')} />
+          </Field>
+          <p className="-mt-1 flex items-center gap-1.5 text-xs text-muted">
+            <CreditCard size={13} /> {parcelas}× de <b className="text-ink">{brl(parcelaValor)}</b> a partir de {item.month}
+            {juros > 0 && <span className="font-semibold text-warn">· juros de {brl(juros)}</span>}
+          </p>
+        </>
       )}
     </Sheet>
   );

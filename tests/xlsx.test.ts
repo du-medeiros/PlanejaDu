@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseWorkbook, planImport } from '../src/lib/xlsx-import';
 import { buildWorkbook } from '../src/lib/xlsx-export';
-import { agg, buildDashboard, cashFlow, itemTotal, monthCharges, previousCapYear } from '../src/lib/calc';
+import { agg, buildDashboard, cashFlow, installmentTotal, itemCost, itemInterest, itemTotal, monthCharges, previousCapYear } from '../src/lib/calc';
 import { seedCaps, seedItems, seedLists } from '../src/data/seed';
 import { DEFAULT_YEAR, monthsWithNo } from '../src/lib/constants';
 import type { Item } from '../src/lib/types';
@@ -207,5 +207,44 @@ describe('lançamentos do mês e tetos herdados', () => {
     expect(previousCapYear(caps, 2028)).toBe(2027);
     expect(previousCapYear(caps, 2027)).toBe(null);
     expect(previousCapYear({}, 2030)).toBe(null);
+  });
+});
+
+describe('parcelamento com juros', () => {
+  const parcelado = (): Item => ({
+    ...seedItems()[0], id: 'j1', name: 'TV parcelada', month: 'Jan/27', qty: 1, unit: 2000, labor: null,
+    status: 'Falta Comprar', installments: 10, installmentValue: 229.90,
+  });
+
+  it('usa o valor da parcela e expõe os juros', () => {
+    const it = parcelado();
+    near(installmentTotal(it)!, 2299);
+    near(itemCost(it), 2299);
+    near(itemTotal(it), 2000);
+    near(itemInterest(it), 299);
+    const flow = cashFlow(it);
+    expect(flow).toHaveLength(10);
+    expect(flow.every((c) => Math.abs(c.value - 229.90) < 0.005)).toBe(true);
+    near(flow.reduce((s, c) => s + c.value, 0), 2299);
+    // a planilha continua vendo o valor à vista
+    near(cashFlow(it, { real: false }).reduce((s, c) => s + c.value, 0), 2000);
+  });
+
+  it('entra no total do app, mas não muda o previsto', () => {
+    const items = [parcelado()];
+    const a = agg(items);
+    near(a.total, 2299);
+    near(a.planned, 2000);
+    near(agg(items, false).total, 2000);
+  });
+
+  it('vai e volta pelo Excel', async () => {
+    const items = [parcelado()];
+    const lists = seedLists();
+    const caps = seedCaps();
+    const parsed = await parseWorkbook(await buildWorkbook({ items, lists, caps, year: 2027 }));
+    const back = parsed.items[0];
+    expect(back.installments).toBe(10);
+    expect(back.installmentValue).toBe(229.90);
   });
 });

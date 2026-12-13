@@ -28,13 +28,13 @@ interface CatSpec {
   desc: string;
   headers: string[];
   widths: number[];
-  c: { id: string; room: string; area: string; sub?: string; name: string; plat?: string; qty: string; unit: string; labor?: string; total: string; status: string; prio: string; month: string; notes: string; url: string; paid: string; paidAt: string; inst: string };
+  c: { id: string; room: string; area: string; sub?: string; name: string; plat?: string; qty: string; unit: string; labor?: string; total: string; status: string; prio: string; month: string; notes: string; url: string; paid: string; paidAt: string; inst: string; instValue: string };
   countSuffix: string;
 }
 
 /** Colunas extras do app (não existem na planilha original; são opcionais na importação). */
-const EXTRA_HEADERS = ['Valor Pago (R$)', 'Data da Compra', 'Parcelas'];
-const EXTRA_WIDTHS = [16, 15, 10];
+const EXTRA_HEADERS = ['Valor Pago (R$)', 'Data da Compra', 'Parcelas', 'Valor da Parcela (R$)'];
+const EXTRA_WIDTHS = [16, 15, 10, 18];
 
 export function specsFor(year: number): Record<Cat, CatSpec> {
   const S = sheetNames(year);
@@ -45,7 +45,7 @@ export function specsFor(year: number): Record<Cat, CatSpec> {
       desc: `Atualize o Status Compra (Comprado / Falta Comprar), Prioridade e Mês Previsto ${year}. Exportado pelo app PlanejaDu.`,
       headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Dispositivo', 'Plataforma / Protocolo', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', `Mês Previsto ${year}`, 'Loja / Observações', 'Link', ...EXTRA_HEADERS],
       widths: [6, 20, 12, 50, 24, 7, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
-      c: { id: 'A', room: 'B', area: 'C', name: 'D', plat: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P' },
+      c: { id: 'A', room: 'B', area: 'C', name: 'D', plat: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P', instValue: 'Q' },
       countSuffix: ' dispositivos',
     },
     obras: {
@@ -54,7 +54,7 @@ export function specsFor(year: number): Record<Cat, CatSpec> {
       desc: `Obras, pinturas, elétrica/hidráulica e manutenções de ${year} (Material + Mão de Obra). Exportado pelo app PlanejaDu.`,
       headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Tipo de Serviço', 'Descrição da Obra / Pintura', 'Qtd', 'Material (R$)', 'Mão de Obra (R$)', 'Valor Total (R$)', 'Status', 'Prioridade', `Mês Previsto ${year}`, 'Profissional / Observações', 'Link', ...EXTRA_HEADERS],
       widths: [6, 20, 12, 22, 50, 7, 14, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
-      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', labor: 'H', total: 'I', status: 'J', prio: 'K', month: 'L', notes: 'M', url: 'N', paid: 'O', paidAt: 'P', inst: 'Q' },
+      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', labor: 'H', total: 'I', status: 'J', prio: 'K', month: 'L', notes: 'M', url: 'N', paid: 'O', paidAt: 'P', inst: 'Q', instValue: 'R' },
       countSuffix: ' serviços / etapas',
     },
     itens: {
@@ -63,7 +63,7 @@ export function specsFor(year: number): Record<Cat, CatSpec> {
       desc: `Móveis, eletrodomésticos, iluminação, decoração e itens de área externa para ${year}. Exportado pelo app PlanejaDu.`,
       headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Subcategoria', 'Item / Descrição', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', `Mês Previsto ${year}`, 'Loja / Observações', 'Link', ...EXTRA_HEADERS],
       widths: [6, 20, 12, 20, 50, 7, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
-      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P' },
+      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P', instValue: 'Q' },
       countSuffix: ' itens',
     },
   };
@@ -219,6 +219,7 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
       plain(ws, `${c.paid}${r}`, it?.paid ?? null, MONEY);
       plain(ws, `${c.paidAt}${r}`, it?.paidAt ? dateBR(it.paidAt) : null);
       plain(ws, `${c.inst}${r}`, it && installmentsOf(it) > 1 ? installmentsOf(it) : null);
+      plain(ws, `${c.instValue}${r}`, it && installmentsOf(it) > 1 ? it.installmentValue ?? null : null, MONEY);
       ws.getCell(`${c.notes}${r}`).alignment = { wrapText: true, vertical: 'top' };
     }
     const dv = (col: string, formula: string) => {

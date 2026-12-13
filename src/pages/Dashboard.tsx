@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, PiggyBank, ShoppingCart, Wallet } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useChartColors, useData } from '../lib/hooks';
 import { Card, Progress, SectionTitle } from '../components/ui';
 import { brl, brl0, pct } from '../lib/format';
@@ -38,7 +38,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: 
 }
 
 export default function Dashboard({ dark }: { dark: boolean }) {
-  const { dash, items, settings } = useData();
+  const { dash, items, settings, history } = useData();
   const nav = useNavigate();
   const { open } = useModals();
   const colors = useChartColors(dark);
@@ -57,6 +57,11 @@ export default function Dashboard({ dark }: { dark: boolean }) {
   const undef = dash.schedule.find((m) => m.month === NO_MONTH);
   const biggest = useMemo(() => items.filter((i) => !isDone(i)).sort((a, b) => itemTotal(b) - itemTotal(a)).slice(0, 5), [items]);
   const months = dash.schedule.filter((m) => m.month !== NO_MONTH).map((m) => ({ ...m, label: m.month.split('/')[0] }));
+  const MES_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const evolucao = useMemo(
+    () => history.map((h) => ({ ...h, label: `${MES_ABBR[Number(h.ym.slice(5, 7)) - 1]}/${h.ym.slice(2, 4)}` })),
+    [history], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const tooltipStyle = { background: colors.card, border: `1px solid ${colors.line}`, borderRadius: 12, color: colors.ink, fontSize: 13 };
 
   if (items.length === 0) {
@@ -225,6 +230,31 @@ export default function Dashboard({ dark }: { dark: boolean }) {
           </ResponsiveContainer>
         </div>
       </Card>
+
+      {evolucao.length > 1 && (
+        <>
+          <SectionTitle>Evolução do gasto</SectionTitle>
+          <Card className="!px-1 !pt-3">
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={evolucao} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke={colors.line} />
+                  <XAxis dataKey="label" tick={{ fill: colors.muted, fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis width={42} tick={{ fill: colors.muted, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [brl(Number(v)), n === 'spent' ? 'Realizado' : 'Falta']} />
+                  <Area type="monotone" dataKey="spent" name="spent" stroke={colors.ok} fill={colors.ok} fillOpacity={0.25} strokeWidth={2} />
+                  <Area type="monotone" dataKey="pending" name="pending" stroke={colors.warn} fill={colors.warn} fillOpacity={0.12} strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1 pt-2 text-xs text-muted">
+              <span className="flex items-center gap-1"><i className="size-2.5 rounded-sm" style={{ background: colors.ok }} />Realizado</span>
+              <span className="flex items-center gap-1"><i className="size-2.5 rounded-sm" style={{ background: colors.warn }} />Falta</span>
+              <span>· um ponto por mês de uso</span>
+            </p>
+          </Card>
+        </>
+      )}
 
       {biggest.length > 0 && (
         <>

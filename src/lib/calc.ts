@@ -9,13 +9,31 @@ export const isDone = (i: Item): boolean => (i.cat === 'obras' ? i.status === DO
 
 export const hasPaid = (i: Item): boolean => i.paid !== null && i.paid !== undefined && isDone(i);
 
-/** Custo efetivo: o valor pago quando informado (e o item já feito); senão, o previsto. */
-export const itemCost = (i: Item, real = true): number => (real && hasPaid(i) ? i.paid! : itemTotal(i));
-
-/** Diferença entre o que foi pago e o que estava previsto (negativo = economia). */
-export const itemDiff = (i: Item): number => (hasPaid(i) ? i.paid! - itemTotal(i) : 0);
-
 export const installmentsOf = (i: Item): number => Math.min(240, Math.max(1, Math.round(i.installments ?? 1)));
+
+/** Total financiado quando o valor da parcela foi informado (parcelamento com juros). */
+export const installmentTotal = (i: Item): number | null => {
+  const n = installmentsOf(i);
+  return n > 1 && i.installmentValue ? Math.round(i.installmentValue * n * 100) / 100 : null;
+};
+
+/** Custo efetivo: total parcelado com juros, senão o valor pago, senão o previsto. */
+export const itemCost = (i: Item, real = true): number => {
+  if (!real) return itemTotal(i);
+  const fin = installmentTotal(i);
+  if (fin !== null) return fin;
+  return hasPaid(i) ? i.paid! : itemTotal(i);
+};
+
+/** Juros embutidos no parcelamento (0 quando não há). */
+export const itemInterest = (i: Item): number => {
+  const fin = installmentTotal(i);
+  if (fin === null) return 0;
+  return fin - (hasPaid(i) ? i.paid! : itemTotal(i));
+};
+
+/** Diferença entre o que vai sair e o que estava previsto (negativo = economia). */
+export const itemDiff = (i: Item): number => (isDone(i) || installmentTotal(i) !== null ? itemCost(i) - itemTotal(i) : 0);
 
 export interface Agg {
   count: number;
@@ -48,7 +66,7 @@ export function agg(items: Item[], real = true): Agg {
       doneCount++;
       donePlanned += p;
       done += itemCost(i, real);
-    } else pending += p;
+    } else pending += itemCost(i, real);
   }
   const total = done + pending;
   return { count: items.length, doneCount, total, planned, done, donePlanned, pending, pct: total > 0 ? done / total : 0, diff: done - donePlanned };
@@ -76,11 +94,12 @@ export function cashFlow(i: Item, opts: FlowOpts = {}): Charge[] {
   const n = installmentsOf(i);
   const start = monthIndex(i.month);
   if (opts.spread === false || n === 1 || start === null) return [{ month: i.month, value, part: 1, parts: n }];
+  const fixed = opts.real !== false ? installmentTotal(i) : null;
   const cents = Math.round(value * 100);
-  const base = Math.floor(cents / n);
+  const base = fixed !== null ? Math.round(cents / n) : Math.floor(cents / n);
   const out: Charge[] = [];
   for (let k = 0; k < n; k++) {
-    const c = k === n - 1 ? cents - base * (n - 1) : base;
+    const c = fixed !== null ? base : k === n - 1 ? cents - base * (n - 1) : base;
     out.push({ month: labelOfIndex(start + k), value: c / 100, part: k + 1, parts: n });
   }
   return out;

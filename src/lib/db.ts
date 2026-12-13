@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   driveClientId: (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined) ?? '',
   driveConnected: false,
   autoBackup: true,
+  notifyMonthly: false,
 };
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {

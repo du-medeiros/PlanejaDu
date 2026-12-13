@@ -18,7 +18,7 @@ export interface ParsedWorkbook {
   warnings: string[];
 }
 
-type Field = 'room' | 'area' | 'name' | 'platform' | 'subtype' | 'qty' | 'unit' | 'labor' | 'status' | 'priority' | 'month' | 'notes' | 'url' | 'paid' | 'paidAt' | 'installments';
+type Field = 'room' | 'area' | 'name' | 'platform' | 'subtype' | 'qty' | 'unit' | 'labor' | 'status' | 'priority' | 'month' | 'notes' | 'url' | 'paid' | 'paidAt' | 'installments' | 'installmentValue';
 
 const COMMON: Partial<Record<Field, string[]>> = {
   room: ['comodo'],
@@ -29,7 +29,8 @@ const COMMON: Partial<Record<Field, string[]>> = {
   url: ['link'],
   paid: ['valor pago'],
   paidAt: ['data da compra'],
-  installments: ['parcela'],
+  installments: ['parcelas'],
+  installmentValue: ['valor da parcela'],
 };
 const COLS: Record<Cat, Partial<Record<Field, string[]>>> = {
   automacao: { ...COMMON, name: ['dispositivo'], platform: ['plataforma'], unit: ['valor unit'], status: ['status'], notes: ['loja', 'observ'] },
@@ -172,6 +173,7 @@ function parseItemSheet(ws: ExcelJS.Worksheet, cat: Cat, roomArea: Map<string, A
     if (map.installments) {
       const n = numOrNull(get('installments'));
       it.installments = n && n > 1 ? Math.round(n) : null;
+      if (map.installmentValue) it.installmentValue = it.installments ? numOrNull(get('installmentValue')) : null;
     }
     items.push(it);
   }
@@ -318,7 +320,7 @@ export interface ImportPlan {
 const FIELD_LABEL: Record<string, string> = {
   room: 'cômodo', area: 'área', name: 'nome', platform: 'plataforma', subtype: 'tipo', qty: 'qtd', unit: 'valor',
   labor: 'mão de obra', status: 'status', priority: 'prioridade', month: 'mês', notes: 'observações', url: 'link',
-  paid: 'valor pago', paidAt: 'data da compra', installments: 'parcelas',
+  paid: 'valor pago', paidAt: 'data da compra', installments: 'parcelas', installmentValue: 'valor da parcela',
 };
 const keyOf = (i: { cat: string; room: string; name: string }) => `${i.cat}|${norm(i.room)}|${norm(i.name)}`;
 
@@ -354,7 +356,7 @@ export function planImport(
     if (!parsed.urlCols.includes(p.cat) || !p.url) after.url = hit.url;
     if (p.cat !== 'obras') after.labor = hit.labor;
     const changes: string[] = [];
-    for (const f of ['room', 'area', 'name', 'platform', 'subtype', 'qty', 'unit', 'labor', 'status', 'priority', 'month', 'notes', 'url', 'paid', 'paidAt', 'installments'] as const) {
+    for (const f of ['room', 'area', 'name', 'platform', 'subtype', 'qty', 'unit', 'labor', 'status', 'priority', 'month', 'notes', 'url', 'paid', 'paidAt', 'installments', 'installmentValue'] as const) {
       const a = (hit[f] ?? '') as unknown;
       const b = (after[f] ?? '') as unknown;
       if (a !== b) changes.push(FIELD_LABEL[f]);

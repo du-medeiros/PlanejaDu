@@ -3,7 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { db, DEFAULT_SETTINGS, getCaps, getLists, getSettings } from './db';
 import { buildDashboard, type DashboardData } from './calc';
-import type { Caps, Item, Lists, Settings, ThemeMode } from './types';
+import { getHistory, recordHistory } from './store';
+import { cancelMonthly, scheduleMonthly } from './notify';
+import type { Caps, HistoryPoint, Item, Lists, Settings, ThemeMode } from './types';
 
 export interface AppData {
   items: Item[];
@@ -11,6 +13,7 @@ export interface AppData {
   caps: Caps;
   settings: Settings;
   dash: DashboardData;
+  history: HistoryPoint[];
 }
 const Ctx = createContext<AppData | null>(null);
 
@@ -19,10 +22,35 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
   const lists = useLiveQuery(() => getLists(), []);
   const caps = useLiveQuery(() => getCaps(), []);
   const settings = useLiveQuery(() => getSettings(), [], DEFAULT_SETTINGS);
+  const history = useLiveQuery(() => getHistory(), [], []);
   const value = useMemo(() => {
     if (!items || !lists || !caps) return null;
-    return { items, lists, caps, settings, dash: buildDashboard(items, lists, caps, { year: settings.year }) };
-  }, [items, lists, caps, settings]);
+    return { items, lists, caps, settings, history: history ?? [], dash: buildDashboard(items, lists, caps, { year: settings.year }) };
+  }, [items, lists, caps, settings, history]);
+
+  // retrato mensal para o gráfico de evolução (atualiza o mês corrente)
+  const total = value?.dash.total;
+  useEffect(() => {
+    if (!total) return;
+    const t = setTimeout(() => {
+      const d = new Date();
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      void recordHistory({ ym, planned: r2(total.planned), spent: r2(total.done), pending: r2(total.pending), count: total.count });
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [total?.planned, total?.done, total?.pending, total?.count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // lembrete mensal (Android): reagenda quando itens, tetos ou a preferência mudam
+  const notify = settings.notifyMonthly;
+  useEffect(() => {
+    if (!items || !caps) return;
+    const t = setTimeout(() => {
+      if (notify) void scheduleMonthly(items, caps).catch(() => undefined);
+      else void cancelMonthly();
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [notify, items, caps]);
   if (!value) return <>{fallback}</>;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
