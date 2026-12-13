@@ -1,6 +1,6 @@
-import { Image as ImageIcon, Link2, MessageSquare } from 'lucide-react';
+import { CreditCard, Image as ImageIcon, Link2, MessageSquare } from 'lucide-react';
 import type { Item, Lists } from '../lib/types';
-import { itemTotal, isDone } from '../lib/calc';
+import { hasPaid, installmentsOf, itemDiff, itemTotal, isDone } from '../lib/calc';
 import { brl, num } from '../lib/format';
 import { CheckCircle, Pill, priorityTone, statusTone } from './ui';
 import { CATS } from '../lib/constants';
@@ -17,7 +17,14 @@ export function ItemCard({ item, lists, onOpen, onToggle, showCat }: { item: Ite
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <p className={`line-clamp-2 min-w-0 [overflow-wrap:anywhere] text-[15px] font-semibold leading-snug ${done ? 'text-muted line-through decoration-1' : ''}`}>{item.name}</p>
-          <p className="shrink-0 text-[15px] font-bold">{brl(total)}</p>
+          <div className="shrink-0 text-right">
+            <p className="text-[15px] font-bold">{brl(hasPaid(item) ? item.paid! : total)}</p>
+            {hasPaid(item) && itemDiff(item) !== 0 && (
+              <p className={`text-[11px] font-semibold ${itemDiff(item) < 0 ? 'text-ok' : 'text-bad'}`}>
+                {itemDiff(item) < 0 ? '−' : '+'}{brl(Math.abs(itemDiff(item)))}
+              </p>
+            )}
+          </div>
         </div>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
           <span className="inline-block size-2 rounded-full" style={{ background: priorityTone(item.priority, lists.priorities) }} aria-label={`Prioridade ${item.priority}`} />
@@ -30,6 +37,7 @@ export function ItemCard({ item, lists, onOpen, onToggle, showCat }: { item: Ite
           <Pill tone={statusTone(item.status)}>{item.status}</Pill>
           <Pill>{item.month}</Pill>
           {showCat && <Pill tone="accent">{CATS[item.cat].short}</Pill>}
+          {installmentsOf(item) > 1 && <Pill tone="accent"><CreditCard size={12} /> {installmentsOf(item)}×</Pill>}
           {item.url && <Link2 size={15} className="text-muted" aria-label="Tem link" />}
           {item.photoId && <ImageIcon size={15} className="text-muted" aria-label="Tem foto" />}
           {item.notes && <MessageSquare size={15} className="text-muted" aria-label="Tem observações" />}

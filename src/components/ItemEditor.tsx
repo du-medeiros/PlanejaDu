@@ -2,10 +2,10 @@ import { useMemo, useRef, useState } from 'react';
 import { Camera, Copy, ExternalLink, ImageOff, Trash2 } from 'lucide-react';
 import { Button, Field, Segmented, Sheet, inputCls } from './ui';
 import { useData, usePhotoUrl } from '../lib/hooks';
-import { CATS, CAT_ORDER, defaultStatus, MONTHS, NO_MONTH, statusesFor } from '../lib/constants';
+import { CATS, CAT_ORDER, defaultStatus, doneStatus, isDoneStatus, monthsOf, NO_MONTH, statusesFor } from '../lib/constants';
 import type { Area, Cat, Item } from '../lib/types';
 import { brl, parseMoney, uid } from '../lib/format';
-import { itemTotal } from '../lib/calc';
+import { cashFlow, itemTotal } from '../lib/calc';
 import { db } from '../lib/db';
 import { deleteItem, duplicateItem, resizeImage, saveItem, savePhoto } from '../lib/store';
 import { useConfirm, useToast } from '../lib/ui-state';
@@ -23,15 +23,19 @@ interface Draft {
   status: string;
   priority: string;
   month: string;
+  paid: string;
+  paidAt: string;
+  installments: string;
   notes: string;
   url: string;
   photoId: string | null;
 }
 
 const s = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+const INSTALLMENT_OPTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 24, 36, 48];
 
 export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: string; newCat?: Cat; presetRoom?: string; onClose: () => void }) {
-  const { items, lists } = useData();
+  const { items, lists, settings } = useData();
   const toast = useToast();
   const confirm = useConfirm();
   const existing = useMemo(() => items.find((i) => i.id === itemId), [items, itemId]);
@@ -45,6 +49,7 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
       return {
         cat: existing.cat, room: existing.room, area: existing.area, name: existing.name, platform: existing.platform ?? '', subtype: existing.subtype ?? '',
         qty: s(existing.qty), unit: s(existing.unit), labor: s(existing.labor), status: existing.status, priority: existing.priority, month: existing.month,
+        paid: s(existing.paid), paidAt: existing.paidAt ?? '', installments: existing.installments && existing.installments > 1 ? String(existing.installments) : '',
         notes: existing.notes, url: existing.url ?? '', photoId: existing.photoId ?? null,
       };
     }
@@ -52,7 +57,8 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
     const room = presetRoom ?? '';
     return {
       cat, room, area: lists.rooms.find((r) => r.name === room)?.area ?? 'Interna', name: '', platform: '', subtype: '', qty: '1', unit: '', labor: '',
-      status: defaultStatus(cat), priority: lists.priorities[1] ?? lists.priorities[0] ?? '', month: NO_MONTH, notes: '', url: '', photoId: null,
+      status: defaultStatus(cat), priority: lists.priorities[1] ?? lists.priorities[0] ?? '', month: NO_MONTH,
+      paid: '', paidAt: '', installments: '', notes: '', url: '', photoId: null,
     };
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -75,6 +81,9 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
       status: d.status,
       priority: d.priority,
       month: d.month,
+      paid: parseMoney(d.paid),
+      paidAt: d.paidAt || undefined,
+      installments: Math.round(parseMoney(d.installments) ?? 1) > 1 ? Math.round(parseMoney(d.installments)!) : null,
       notes: d.notes.trim(),
       url: d.url.trim() || undefined,
       photoId: d.photoId,
@@ -135,6 +144,12 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
     }
   };
 
+  const year = settings.year;
+  const monthOpts = useMemo(() => [...monthsOf(year), ...monthsOf(year + 1), NO_MONTH], [year]);
+  const parcels = useMemo(() => cashFlow(toItem()), [d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paidNum = parseMoney(d.paid);
+  const curInst = Math.round(parseMoney(d.installments) ?? 1);
+  const instOpts = curInst > 1 && !INSTALLMENT_OPTS.includes(curInst) ? [curInst, ...INSTALLMENT_OPTS].sort((a, b) => a - b) : INSTALLMENT_OPTS;
   const statuses = statusesFor(d.cat);
   const statusOpts = statuses.includes(d.status) ? statuses : [d.status, ...statuses];
   const subList = d.cat === 'obras' ? lists.serviceTypes : lists.subcategories;
@@ -222,11 +237,47 @@ export function ItemEditor({ itemId, newCat, presetRoom, onClose }: { itemId?: s
           </select>
         </Field>
       </div>
-      <Field label="Mês previsto 2027">
-        <select className={inputCls} value={d.month} onChange={(e) => set('month', e.target.value)}>
-          {withCurrent(MONTHS, d.month).map((x) => <option key={x}>{x}</option>)}
-        </select>
-      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Mês previsto">
+          <select className={inputCls} value={d.month} onChange={(e) => set('month', e.target.value)}>
+            {withCurrent(monthOpts, d.month).map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </Field>
+        <Field label="Parcelas">
+          <select className={inputCls} value={d.installments || '1'} onChange={(e) => set('installments', e.target.value === '1' ? '' : e.target.value)}>
+            <option value="1">À vista</option>
+            {instOpts.map((n) => <option key={n} value={n}>{n}×</option>)}
+          </select>
+        </Field>
+      </div>
+      {parcels.length > 1 && (
+        <p className="-mt-1 mb-3 text-xs text-muted">
+          {parcels.length}× de <b className="text-ink">{brl(parcels[0].value)}</b> — de {parcels[0].month} a {parcels[parcels.length - 1].month}.
+        </p>
+      )}
+      {parcels.length === 1 && d.installments && (
+        <p className="-mt-1 mb-3 text-xs font-semibold text-warn">Escolha o mês previsto para o cronograma distribuir as parcelas.</p>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Valor pago (R$)">
+          <input
+            className={inputCls}
+            inputMode="decimal"
+            value={d.paid}
+            onChange={(e) => setD((x) => ({ ...x, paid: e.target.value, status: e.target.value.trim() && !isDoneStatus(x.cat, x.status) ? doneStatus(x.cat) : x.status }))}
+            placeholder="o previsto"
+          />
+        </Field>
+        <Field label="Data da compra">
+          <input className={inputCls} type="date" value={d.paidAt} onChange={(e) => set('paidAt', e.target.value)} />
+        </Field>
+      </div>
+      {paidNum !== null && total > 0 && (
+        <p className={`-mt-1 mb-3 text-xs font-semibold ${paidNum - total > 0 ? 'text-bad' : paidNum - total < 0 ? 'text-ok' : 'text-muted'}`}>
+          {paidNum - total > 0 ? `Passou ${brl(paidNum - total)} do previsto` : paidNum - total < 0 ? `Economia de ${brl(total - paidNum)} sobre o previsto` : 'Igual ao previsto'}
+        </p>
+      )}
 
       <Field label="Link da loja / produto">
         <div className="flex gap-2">

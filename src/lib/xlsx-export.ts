@@ -1,7 +1,8 @@
 import type ExcelJS from 'exceljs';
 import type { Caps, Cat, Item, Lists } from './types';
-import { DONE_PURCHASE, DONE_WORK, MONTHS, PAINT_TYPE, PENDING_PURCHASE, PURCHASE_STATUSES, WORK_STATUSES } from './constants';
-import { buildDashboard, itemTotal } from './calc';
+import { DONE_PURCHASE, DONE_WORK, monthsWithNo, PAINT_TYPE, PENDING_PURCHASE, PURCHASE_STATUSES, WORK_STATUSES } from './constants';
+import { buildDashboard, installmentsOf, itemTotal } from './calc';
+import { dateBR } from './format';
 
 const NAVY = 'FF1B2A4A';
 const TEAL = 'FF0D6E6E';
@@ -11,14 +12,14 @@ const MONEY = '"R$" #,##0.00';
 const MONEY_NEG = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
 const FONT = { name: 'Arial', size: 10 } as const;
 
-export const SHEET = {
-  dash: 'Dashboard 2027',
+export const sheetNames = (year: number) => ({
+  dash: `Dashboard ${year}`,
   automacao: 'Automação',
   obras: 'Obras e Pinturas',
   itens: 'Itens para a Casa',
-  cron: 'Cronograma 2027',
+  cron: `Cronograma ${year}`,
   listas: 'Listas',
-} as const;
+});
 
 interface CatSpec {
   cat: Cat;
@@ -27,39 +28,46 @@ interface CatSpec {
   desc: string;
   headers: string[];
   widths: number[];
-  c: { id: string; room: string; area: string; sub?: string; name: string; plat?: string; qty: string; unit: string; labor?: string; total: string; status: string; prio: string; month: string; notes: string; url: string };
+  c: { id: string; room: string; area: string; sub?: string; name: string; plat?: string; qty: string; unit: string; labor?: string; total: string; status: string; prio: string; month: string; notes: string; url: string; paid: string; paidAt: string; inst: string };
   countSuffix: string;
 }
 
-const SPECS: Record<Cat, CatSpec> = {
-  automacao: {
-    cat: 'automacao', sheet: SHEET.automacao,
-    title: 'AUTOMAÇÃO & DISPOSITIVOS INTELIGENTES — 2027',
-    desc: 'Atualize o Status Compra (Comprado / Falta Comprar), Prioridade e Mês Previsto 2027. Exportado pelo app PlanejaDu.',
-    headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Dispositivo', 'Plataforma / Protocolo', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', 'Mês Previsto 2027', 'Loja / Observações', 'Link'],
-    widths: [6, 20, 12, 50, 24, 7, 16, 16, 16, 12, 16, 42, 36],
-    c: { id: 'A', room: 'B', area: 'C', name: 'D', plat: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M' },
-    countSuffix: ' dispositivos',
-  },
-  obras: {
-    cat: 'obras', sheet: SHEET.obras,
-    title: 'OBRAS, REFORMAS E PINTURAS — 2027',
-    desc: 'Obras, pinturas, elétrica/hidráulica e manutenções de 2027 (Material + Mão de Obra). Exportado pelo app PlanejaDu.',
-    headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Tipo de Serviço', 'Descrição da Obra / Pintura', 'Qtd', 'Material (R$)', 'Mão de Obra (R$)', 'Valor Total (R$)', 'Status', 'Prioridade', 'Mês Previsto 2027', 'Profissional / Observações', 'Link'],
-    widths: [6, 20, 12, 22, 50, 7, 14, 16, 16, 16, 12, 16, 42, 36],
-    c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', labor: 'H', total: 'I', status: 'J', prio: 'K', month: 'L', notes: 'M', url: 'N' },
-    countSuffix: ' serviços / etapas',
-  },
-  itens: {
-    cat: 'itens', sheet: SHEET.itens,
-    title: 'ITENS, MÓVEIS & ELETRODOMÉSTICOS PARA A CASA — 2027',
-    desc: 'Móveis, eletrodomésticos, iluminação, decoração e itens de área externa para 2027. Exportado pelo app PlanejaDu.',
-    headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Subcategoria', 'Item / Descrição', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', 'Mês Previsto 2027', 'Loja / Observações', 'Link'],
-    widths: [6, 20, 12, 20, 50, 7, 16, 16, 16, 12, 16, 42, 36],
-    c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M' },
-    countSuffix: ' itens',
-  },
-};
+/** Colunas extras do app (não existem na planilha original; são opcionais na importação). */
+const EXTRA_HEADERS = ['Valor Pago (R$)', 'Data da Compra', 'Parcelas'];
+const EXTRA_WIDTHS = [16, 15, 10];
+
+export function specsFor(year: number): Record<Cat, CatSpec> {
+  const S = sheetNames(year);
+  return {
+    automacao: {
+      cat: 'automacao', sheet: S.automacao,
+      title: `AUTOMAÇÃO & DISPOSITIVOS INTELIGENTES — ${year}`,
+      desc: `Atualize o Status Compra (Comprado / Falta Comprar), Prioridade e Mês Previsto ${year}. Exportado pelo app PlanejaDu.`,
+      headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Dispositivo', 'Plataforma / Protocolo', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', `Mês Previsto ${year}`, 'Loja / Observações', 'Link', ...EXTRA_HEADERS],
+      widths: [6, 20, 12, 50, 24, 7, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
+      c: { id: 'A', room: 'B', area: 'C', name: 'D', plat: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P' },
+      countSuffix: ' dispositivos',
+    },
+    obras: {
+      cat: 'obras', sheet: S.obras,
+      title: `OBRAS, REFORMAS E PINTURAS — ${year}`,
+      desc: `Obras, pinturas, elétrica/hidráulica e manutenções de ${year} (Material + Mão de Obra). Exportado pelo app PlanejaDu.`,
+      headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Tipo de Serviço', 'Descrição da Obra / Pintura', 'Qtd', 'Material (R$)', 'Mão de Obra (R$)', 'Valor Total (R$)', 'Status', 'Prioridade', `Mês Previsto ${year}`, 'Profissional / Observações', 'Link', ...EXTRA_HEADERS],
+      widths: [6, 20, 12, 22, 50, 7, 14, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
+      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', labor: 'H', total: 'I', status: 'J', prio: 'K', month: 'L', notes: 'M', url: 'N', paid: 'O', paidAt: 'P', inst: 'Q' },
+      countSuffix: ' serviços / etapas',
+    },
+    itens: {
+      cat: 'itens', sheet: S.itens,
+      title: `ITENS, MÓVEIS & ELETRODOMÉSTICOS PARA A CASA — ${year}`,
+      desc: `Móveis, eletrodomésticos, iluminação, decoração e itens de área externa para ${year}. Exportado pelo app PlanejaDu.`,
+      headers: ['ID', 'Cômodo / Área', 'Tipo de Área', 'Subcategoria', 'Item / Descrição', 'Qtd', 'Valor Unit. (R$)', 'Valor Total (R$)', 'Status Compra', 'Prioridade', `Mês Previsto ${year}`, 'Loja / Observações', 'Link', ...EXTRA_HEADERS],
+      widths: [6, 20, 12, 20, 50, 7, 16, 16, 16, 12, 16, 42, 36, ...EXTRA_WIDTHS],
+      c: { id: 'A', room: 'B', area: 'C', sub: 'D', name: 'E', qty: 'F', unit: 'G', total: 'H', status: 'I', prio: 'J', month: 'K', notes: 'L', url: 'M', paid: 'N', paidAt: 'O', inst: 'P' },
+      countSuffix: ' itens',
+    },
+  };
+}
 
 type Wb = ExcelJS.Workbook;
 type Ws = ExcelJS.Worksheet;
@@ -123,16 +131,21 @@ export function completeLists(items: Item[], lists: Lists): Lists {
   return l;
 }
 
-export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: Caps }): Promise<ArrayBuffer> {
+export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: Caps; year: number }): Promise<ArrayBuffer> {
   const ExcelJSMod = (await import('exceljs')).default;
   const wb: Wb = new ExcelJSMod.Workbook();
-  wb.creator = 'PlanejaDu';
+  wb.creator = 'PlanejaDu — MedeirosDev';
   wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
 
+  const year = input.year;
+  const SHEET = sheetNames(year);
+  const SPECS = specsFor(year);
+  const MONTHS = monthsWithNo(year);
   const lists = completeLists(input.items, input.lists);
   const caps = input.caps;
-  const dash = buildDashboard(input.items, lists, caps);
+  // a planilha mantém a lógica original: valor previsto lançado no mês da compra (sem distribuir parcelas)
+  const dash = buildDashboard(input.items, lists, caps, { year, real: false, spread: false });
   const byCat = (cat: Cat) => input.items.filter((i) => i.cat === cat).sort((a, b) => a.order - b.order);
   const last: Record<Cat, number> = {
     automacao: Math.max(104, 4 + byCat('automacao').length),
@@ -203,6 +216,9 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
       plain(ws, `${c.month}${r}`, it?.month ?? null);
       plain(ws, `${c.notes}${r}`, it?.notes ?? null);
       plain(ws, `${c.url}${r}`, it?.url ?? null);
+      plain(ws, `${c.paid}${r}`, it?.paid ?? null, MONEY);
+      plain(ws, `${c.paidAt}${r}`, it?.paidAt ? dateBR(it.paidAt) : null);
+      plain(ws, `${c.inst}${r}`, it && installmentsOf(it) > 1 ? installmentsOf(it) : null);
       ws.getCell(`${c.notes}${r}`).alignment = { wrapText: true, vertical: 'top' };
     }
     const dv = (col: string, formula: string) => {
@@ -227,14 +243,16 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
       setF(ws, `${c.labor}${tr}`, `SUM(${c.labor}5:${c.labor}${lastRow})`, items.reduce((s, i) => s + (i.labor ?? 0), 0), MONEY);
     }
     setF(ws, `${c.total}${tr}`, `SUM(${c.total}5:${c.total}${lastRow})`, total, MONEY);
+    setF(ws, `${c.paid}${tr}`, `SUM(${c.paid}5:${c.paid}${lastRow})`, items.reduce((s, i) => s + (i.paid ?? 0), 0), MONEY);
     totalRowStyle(ws, tr, ncols);
     ws.getCell(`${c.total}${tr}`).numFmt = MONEY;
+    ws.getCell(`${c.paid}${tr}`).numFmt = MONEY;
   }
 
   /* ───────── Listas ───────── */
   wsList.mergeCells('A1:I1');
-  titleRow(wsList, 'A1:I1', 'CONFIGURAÇÕES E LISTAS SUSPENSAS — PLANEJAMENTO CASA 2027', 12);
-  ['Cômodo / Área', 'Tipo de Área', 'Plataforma Smart', 'Status Compra', 'Status Obra', 'Prioridade', 'Mês 2027', 'Tipo Obra / Serviço', 'Subcategoria Itens'].forEach((h, i) => head(wsList, `${String.fromCharCode(65 + i)}2`, h));
+  titleRow(wsList, 'A1:I1', `CONFIGURAÇÕES E LISTAS SUSPENSAS — PLANEJAMENTO CASA ${year}`, 12);
+  ['Cômodo / Área', 'Tipo de Área', 'Plataforma Smart', 'Status Compra', 'Status Obra', 'Prioridade', `Mês ${year}`, 'Tipo Obra / Serviço', 'Subcategoria Itens'].forEach((h, i) => head(wsList, `${String.fromCharCode(65 + i)}2`, h));
   [24, 14, 26, 16, 16, 14, 14, 26, 24].forEach((w, i) => (wsList.getColumn(i + 1).width = w));
   lists.rooms.forEach((r, i) => { plain(wsList, `A${3 + i}`, r.name); plain(wsList, `B${3 + i}`, r.area); });
   const col = (letter: string, arr: string[]) => arr.forEach((v, i) => plain(wsList, `${letter}${3 + i}`, v));
@@ -249,16 +267,20 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
 
   /* ───────── Cronograma ───────── */
   const R = (cat: Cat, colL: string) => `'${SPECS[cat].sheet}'!$${colL}$5:$${colL}$${last[cat]}`;
+  const parceled = input.items.some((i) => installmentsOf(i) > 1);
   wsCron.mergeCells('A1:J1');
-  titleRow(wsCron, 'A1:J1', 'CRONOGRAMA FINANCEIRO 2027 — FLUXO MENSAL');
+  titleRow(wsCron, 'A1:J1', `CRONOGRAMA FINANCEIRO ${year} — FLUXO MENSAL`);
   wsCron.mergeCells('A2:J2');
-  wsCron.getCell('A2').value = "Consolidado automaticamente das 3 abas. Defina o 'Mês Previsto 2027' nos seus itens e ajuste o 'Teto Mensal (R$)' abaixo.";
+  wsCron.getCell('A2').value =
+    `Consolidado automaticamente das 3 abas. Defina o 'Mês Previsto ${year}' nos seus itens e ajuste o 'Teto Mensal (R$)' abaixo.` +
+    (parceled ? ' Itens parcelados entram pelo valor cheio no mês da compra; o app distribui as parcelas.' : '');
   wsCron.getCell('A2').font = { ...FONT, italic: true, color: { argb: 'FF5B6B82' } };
-  ['Mês 2027', 'Automação (R$)', 'Obras e Pinturas (R$)', 'Itens da Casa (R$)', 'Total do Mês (R$)', 'Já Pago / Comprado (R$)', 'Falta Pagar (R$)', 'Teto Mensal (R$)', 'Saldo vs. Teto (R$)', 'Acumulado 2027 (R$)'].forEach((h, i) => head(wsCron, `${String.fromCharCode(65 + i)}4`, h));
+  [`Mês ${year}`, 'Automação (R$)', 'Obras e Pinturas (R$)', 'Itens da Casa (R$)', 'Total do Mês (R$)', 'Já Comprado / Concluído (R$)', 'Falta Pagar (R$)', 'Teto Mensal (R$)', 'Saldo vs. Teto (R$)', `Acumulado ${year} (R$)`].forEach((h, i) => head(wsCron, `${String.fromCharCode(65 + i)}4`, h));
   wsCron.getRow(4).height = 30;
   wsCron.getColumn(1).width = 14;
   for (let i = 2; i <= 10; i++) wsCron.getColumn(i).width = 20;
-  styleRange(wsCron, 5, 17, 10);
+  const cronLast = 4 + dash.schedule.length + (dash.other.total > 0 ? 1 : 0);
+  styleRange(wsCron, 5, cronLast, 10);
   dash.schedule.forEach((m, i) => {
     const r = 5 + i;
     setF(wsCron, `A${r}`, `Listas!G${3 + i}`, m.month);
@@ -277,28 +299,54 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
     setF(wsCron, `I${r}`, `H${r}-E${r}`, m.balance, MONEY_NEG);
     setF(wsCron, `J${r}`, `SUM($E$5:E${r})`, m.accumulated, MONEY);
   });
-  plain(wsCron, 'A18', 'TOTAL 2027');
-  const sumCol = (L: string, v: number) => setF(wsCron, `${L}18`, `SUM(${L}5:${L}17)`, v, MONEY);
   const S = dash.schedule;
+  const sumAll = (L: string) => `SUM(${L}5:${L}${cronLast})`;
+  // itens com mês de outro ano (ou texto livre) entram numa linha própria, para o total fechar
+  if (dash.other.total > 0) {
+    const r = 4 + S.length + 1;
+    const COL: Record<Cat, { letter: string; sheetCol: string }> = {
+      automacao: { letter: 'B', sheetCol: 'H' },
+      obras: { letter: 'C', sheetCol: 'I' },
+      itens: { letter: 'D', sheetCol: 'H' },
+    };
+    const paidAll = `SUMIFS(${R('automacao', 'H')},${R('automacao', 'I')},"${DONE_PURCHASE}")+SUMIFS(${R('obras', 'I')},${R('obras', 'J')},"${DONE_WORK}")+SUMIFS(${R('itens', 'H')},${R('itens', 'I')},"${DONE_PURCHASE}")`;
+    plain(wsCron, `A${r}`, 'Outros meses');
+    wsCron.getCell(`A${r}`).note = 'Itens cujo mês previsto está fora deste ano (ou sem mês válido).';
+    for (const cat of ['automacao', 'obras', 'itens'] as Cat[]) {
+      const { letter, sheetCol } = COL[cat];
+      const rest = input.items.filter((i) => i.cat === cat).reduce((s, i) => s + itemTotal(i), 0) - S.reduce((s, m) => s + m[cat], 0);
+      setF(wsCron, `${letter}${r}`, `SUM(${R(cat, sheetCol)})-SUM(${letter}5:${letter}${r - 1})`, rest, MONEY);
+    }
+    setF(wsCron, `E${r}`, `SUM(B${r}:D${r})`, dash.other.total, MONEY);
+    setF(wsCron, `F${r}`, `${paidAll}-SUM(F5:F${r - 1})`, dash.total.done - S.reduce((s, m) => s + m.paid, 0), MONEY);
+    setF(wsCron, `G${r}`, `E${r}-F${r}`, dash.other.total - (dash.total.done - S.reduce((s, m) => s + m.paid, 0)), MONEY);
+    plain(wsCron, `H${r}`, 0, MONEY);
+    setF(wsCron, `I${r}`, `H${r}-E${r}`, -dash.other.total, MONEY);
+    setF(wsCron, `J${r}`, `SUM($E$5:E${r})`, S.reduce((s, m) => s + m.total, 0) + dash.other.total, MONEY);
+  }
+  const tot = cronLast + 1;
+  plain(wsCron, `A${tot}`, `TOTAL ${year}`);
+  const sumCol = (L: string, v: number) => setF(wsCron, `${L}${tot}`, sumAll(L), v, MONEY);
+  const extra = dash.other.total;
   sumCol('B', S.reduce((s, m) => s + m.automacao, 0));
   sumCol('C', S.reduce((s, m) => s + m.obras, 0));
   sumCol('D', S.reduce((s, m) => s + m.itens, 0));
-  sumCol('E', S.reduce((s, m) => s + m.total, 0));
-  sumCol('F', S.reduce((s, m) => s + m.paid, 0));
-  sumCol('G', S.reduce((s, m) => s + m.remaining, 0));
+  sumCol('E', S.reduce((s, m) => s + m.total, 0) + extra);
+  sumCol('F', dash.total.done);
+  sumCol('G', S.reduce((s, m) => s + m.total, 0) + extra - dash.total.done);
   sumCol('H', S.reduce((s, m) => s + m.cap, 0));
-  sumCol('I', S.reduce((s, m) => s + m.balance, 0));
-  setF(wsCron, 'J18', 'E18', S.reduce((s, m) => s + m.total, 0), MONEY);
-  totalRowStyle(wsCron, 18, 10);
-  for (const L of 'BCDEFGHIJ') wsCron.getCell(`${L}18`).numFmt = MONEY;
+  sumCol('I', S.reduce((s, m) => s + m.balance, 0) - extra);
+  setF(wsCron, `J${tot}`, `E${tot}`, S.reduce((s, m) => s + m.total, 0) + extra, MONEY);
+  totalRowStyle(wsCron, tot, 10);
+  for (const L of 'BCDEFGHIJ') wsCron.getCell(`${L}${tot}`).numFmt = MONEY;
 
   /* ───────── Dashboard ───────── */
   const ws = wsDash;
   ws.getColumn(1).width = 2;
   [26, 11, 16, 16, 16, 12, 3, 14, 16, 16, 16, 22, 16].forEach((w, i) => (ws.getColumn(i + 2).width = w));
-  titleRow(ws, 'B2:M2', 'DASHBOARD DE PLANEJAMENTO DA CASA — 2027', 16);
+  titleRow(ws, 'B2:M2', `DASHBOARD DE PLANEJAMENTO DA CASA — ${year}`, 16);
   ws.mergeCells('B3:M3');
-  ws.getCell('B3').value = 'Visão consolidada de Automação, Obras & Pinturas e Itens para a Casa por categoria, cômodo, área externa e mês de 2027.';
+  ws.getCell('B3').value = `Visão consolidada de Automação, Obras & Pinturas e Itens para a Casa por categoria, cômodo, área externa e mês de ${year}.`;
   ws.getCell('B3').font = { ...FONT, italic: true, color: { argb: 'FF5B6B82' } };
   const t = dash.total;
   const kpi = (range: string, label: string, valAddr: string, formula: string, value: number, fmt: string, subRange: string, subF: string, subV: string) => {
@@ -315,13 +363,13 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
     ws.getCell(subRange.split(':')[0]).font = { ...FONT, italic: true, color: { argb: 'FF5B6B82' } };
     ws.getCell(subRange.split(':')[0]).alignment = { horizontal: 'center' };
   };
-  kpi('B5:D5', 'ORÇAMENTO TOTAL 2027', 'B6:D6', 'F15', t.total, MONEY, 'B7:D7', 'C15&" itens / serviços no plano"', `${t.count} itens / serviços no plano`);
+  kpi('B5:D5', `ORÇAMENTO TOTAL ${year}`, 'B6:D6', 'F15', t.total, MONEY, 'B7:D7', 'C15&" itens / serviços no plano"', `${t.count} itens / serviços no plano`);
   kpi('E5:G5', 'JÁ REALIZADO / COMPRADO', 'E6:G6', 'D15', t.done, MONEY, 'E7:G7', '"Já investido até agora"', 'Já investido até agora');
-  kpi('H5:J5', 'FALTA INVESTIR', 'H6:J6', 'E15', t.pending, MONEY, 'H7:J7', '"Saldo pendente para 2027"', 'Saldo pendente para 2027');
+  kpi('H5:J5', 'FALTA INVESTIR', 'H6:J6', 'E15', t.pending, MONEY, 'H7:J7', `"Saldo pendente para ${year}"`, `Saldo pendente para ${year}`);
   kpi('K5:M5', '% CONCLUÍDO DO PLANO', 'K6:M6', 'G15', t.pct, '0%', 'K7:M7', '"Progresso financeiro geral"', 'Progresso financeiro geral');
   ws.getRow(6).height = 32;
 
-  ws.mergeCells('B9:G9'); titleRow(ws, 'B9:G9', 'RESUMO POR FRENTE DO PROJETO (2027)', 11);
+  ws.mergeCells('B9:G9'); titleRow(ws, 'B9:G9', `RESUMO POR FRENTE DO PROJETO (${year})`, 11);
   ws.mergeCells('I9:M9'); titleRow(ws, 'I9:M9', 'INTERNA VS. ÁREA EXTERNA (TODAS AS FRENTES)', 11);
   ['Frente / Categoria', 'Qtd Itens', 'Realizado (R$)', 'Falta (R$)', 'Total (R$)', '% Concluído'].forEach((h, i) => head(ws, `${String.fromCharCode(66 + i)}10`, h));
   ['Área', 'Realizado (R$)', 'Falta (R$)', 'Total (R$)', '% do Plano'].forEach((h, i) => head(ws, `${String.fromCharCode(73 + i)}10`, h));
@@ -345,7 +393,7 @@ export async function buildWorkbook(input: { items: Item[]; lists: Lists; caps: 
     setF(ws, `F${r}`, `D${r}+E${r}`, row.total, MONEY);
     setF(ws, `G${r}`, `IFERROR(D${r}/F${r},0)`, row.pct, '0%');
   });
-  plain(ws, 'B15', 'TOTAL GERAL 2027');
+  plain(ws, 'B15', `TOTAL GERAL ${year}`);
   setF(ws, 'C15', 'SUM(C11:C14)', t.count);
   setF(ws, 'D15', 'SUM(D11:D14)', t.done, MONEY);
   setF(ws, 'E15', 'SUM(E11:E14)', t.pending, MONEY);

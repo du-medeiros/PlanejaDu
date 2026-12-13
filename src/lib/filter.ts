@@ -35,11 +35,9 @@ export function applyFilters(items: Item[], f: Filters, lists: Lists): Item[] {
   return out.sort(by[f.sort]);
 }
 
-import { MONTHS } from './constants';
-const monthIdx = (m: string) => {
-  const i = MONTHS.indexOf(m);
-  return i === -1 ? MONTHS.length : i;
-};
+import { monthIndex } from './constants';
+/** "A Definir" e textos livres vão para o fim da ordenação. */
+const monthIdx = (m: string) => monthIndex(m) ?? Number.MAX_SAFE_INTEGER;
 
 export function activeFilterCount(f: Filters): number {
   return [f.room, f.area, f.status, f.priority, f.sub, f.month].filter(Boolean).length;

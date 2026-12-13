@@ -21,7 +21,7 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
   const settings = useLiveQuery(() => getSettings(), [], DEFAULT_SETTINGS);
   const value = useMemo(() => {
     if (!items || !lists || !caps) return null;
-    return { items, lists, caps, settings, dash: buildDashboard(items, lists, caps) };
+    return { items, lists, caps, settings, dash: buildDashboard(items, lists, caps, { year: settings.year }) };
   }, [items, lists, caps, settings]);
   if (!value) return <>{fallback}</>;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

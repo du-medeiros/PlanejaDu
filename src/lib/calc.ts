@@ -1,30 +1,102 @@
 import type { Caps, Item, Lists } from './types';
-import { DONE_PURCHASE, DONE_WORK, MONTHS, PAINT_TYPE } from './constants';
+import { DEFAULT_YEAR, DONE_PURCHASE, DONE_WORK, labelOfIndex, monthIndex, monthsWithNo, NO_MONTH, PAINT_TYPE, yearOfMonth } from './constants';
 
+/** Valor previsto (planejado) do item — a conta da planilha. */
 export const itemTotal = (i: Item): number =>
   i.cat === 'obras' ? (i.qty ?? 0) * (i.unit ?? 0) + (i.labor ?? 0) : (i.qty ?? 0) * (i.unit ?? 0);
 
 export const isDone = (i: Item): boolean => (i.cat === 'obras' ? i.status === DONE_WORK : i.status === DONE_PURCHASE);
 
+export const hasPaid = (i: Item): boolean => i.paid !== null && i.paid !== undefined && isDone(i);
+
+/** Custo efetivo: o valor pago quando informado (e o item já feito); senão, o previsto. */
+export const itemCost = (i: Item, real = true): number => (real && hasPaid(i) ? i.paid! : itemTotal(i));
+
+/** Diferença entre o que foi pago e o que estava previsto (negativo = economia). */
+export const itemDiff = (i: Item): number => (hasPaid(i) ? i.paid! - itemTotal(i) : 0);
+
+export const installmentsOf = (i: Item): number => Math.min(240, Math.max(1, Math.round(i.installments ?? 1)));
+
 export interface Agg {
   count: number;
+  doneCount: number;
+  /** pago (onde informado) + previsto do que falta */
   total: number;
+  /** previsto puro, como na planilha */
+  planned: number;
+  /** efetivo do que já foi comprado/concluído */
   done: number;
+  /** previsto do que já foi comprado/concluído */
+  donePlanned: number;
+  /** previsto do que falta */
   pending: number;
   pct: number;
+  /** done − donePlanned (negativo = economia) */
+  diff: number;
 }
 
-export function agg(items: Item[]): Agg {
-  let total = 0;
+export function agg(items: Item[], real = true): Agg {
+  let planned = 0;
   let done = 0;
+  let donePlanned = 0;
+  let pending = 0;
+  let doneCount = 0;
   for (const i of items) {
-    const t = itemTotal(i);
-    total += t;
-    if (isDone(i)) done += t;
+    const p = itemTotal(i);
+    planned += p;
+    if (isDone(i)) {
+      doneCount++;
+      donePlanned += p;
+      done += itemCost(i, real);
+    } else pending += p;
   }
-  return { count: items.length, total, done, pending: total - done, pct: total > 0 ? done / total : 0 };
+  const total = done + pending;
+  return { count: items.length, doneCount, total, planned, done, donePlanned, pending, pct: total > 0 ? done / total : 0, diff: done - donePlanned };
 }
 
+/* ───────── fluxo de caixa (parcelamento) ───────── */
+export interface Charge {
+  month: string;
+  value: number;
+  /** k-ésima parcela de n (1 de 1 quando à vista) */
+  part: number;
+  parts: number;
+}
+
+export interface FlowOpts {
+  /** usar o valor pago onde existir (padrão: sim) */
+  real?: boolean;
+  /** distribuir parcelas pelos meses seguintes (padrão: sim) */
+  spread?: boolean;
+}
+
+/** Lançamentos mensais de um item. Parcelado = valor dividido a partir do mês previsto. */
+export function cashFlow(i: Item, opts: FlowOpts = {}): Charge[] {
+  const value = itemCost(i, opts.real !== false);
+  const n = installmentsOf(i);
+  const start = monthIndex(i.month);
+  if (opts.spread === false || n === 1 || start === null) return [{ month: i.month, value, part: 1, parts: n }];
+  const cents = Math.round(value * 100);
+  const base = Math.floor(cents / n);
+  const out: Charge[] = [];
+  for (let k = 0; k < n; k++) {
+    const c = k === n - 1 ? cents - base * (n - 1) : base;
+    out.push({ month: labelOfIndex(start + k), value: c / 100, part: k + 1, parts: n });
+  }
+  return out;
+}
+
+/** Anos com lançamentos (para navegar no cronograma). */
+export function yearsWithData(items: Item[], opts: FlowOpts = {}): number[] {
+  const set = new Set<number>();
+  for (const i of items) for (const c of cashFlow(i, opts)) {
+    const y = yearOfMonth(c.month);
+    if (y !== null) set.add(y);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+/* ───────── agregações do painel ───────── */
 export interface FrontRow extends Agg {
   key: string;
   label: string;
@@ -57,30 +129,50 @@ export interface MonthRow {
   balance: number;
   accumulated: number;
   count: number;
+  /** quantos lançamentos do mês são parcelas de compras parceladas */
+  installmentCount: number;
+}
+
+export interface OtherMonths {
+  total: number;
+  count: number;
+  years: { year: number; total: number }[];
+  /** itens com mês fora do calendário (texto livre) */
+  undefinedTotal: number;
 }
 
 export interface DashboardData {
+  year: number;
   total: Agg;
   fronts: FrontRow[];
   areas: AreaRow[];
   rooms: RoomRow[];
   platforms: PlatformRow[];
   schedule: MonthRow[];
+  other: OtherMonths;
 }
 
-export function buildDashboard(items: Item[], lists: Lists, caps: Caps): DashboardData {
-  const total = agg(items);
+export interface DashOpts extends FlowOpts {
+  year?: number;
+}
+
+export function buildDashboard(items: Item[], lists: Lists, caps: Caps, opts: DashOpts = {}): DashboardData {
+  const year = opts.year ?? DEFAULT_YEAR;
+  const real = opts.real !== false;
+  const flow: FlowOpts = { real, spread: opts.spread !== false };
+  const A = (its: Item[]) => agg(its, real);
+  const total = A(items);
   const by = (f: (i: Item) => boolean) => items.filter(f);
 
   const fronts: FrontRow[] = [
-    { key: 'automacao', label: 'Automação & Smart Home', ...agg(by((i) => i.cat === 'automacao')) },
-    { key: 'obras', label: 'Obras e Reformas', ...agg(by((i) => i.cat === 'obras' && i.subtype !== PAINT_TYPE)) },
-    { key: 'pinturas', label: 'Pinturas', ...agg(by((i) => i.cat === 'obras' && i.subtype === PAINT_TYPE)) },
-    { key: 'itens', label: 'Itens & Móveis da Casa', ...agg(by((i) => i.cat === 'itens')) },
+    { key: 'automacao', label: 'Automação & Smart Home', ...A(by((i) => i.cat === 'automacao')) },
+    { key: 'obras', label: 'Obras e Reformas', ...A(by((i) => i.cat === 'obras' && i.subtype !== PAINT_TYPE)) },
+    { key: 'pinturas', label: 'Pinturas', ...A(by((i) => i.cat === 'obras' && i.subtype === PAINT_TYPE)) },
+    { key: 'itens', label: 'Itens & Móveis da Casa', ...A(by((i) => i.cat === 'itens')) },
   ];
 
   const areas: AreaRow[] = (['Interna', 'Externa'] as const).map((area) => {
-    const a = agg(by((i) => i.area === area));
+    const a = A(by((i) => i.area === area));
     return { area, ...a, share: total.total > 0 ? a.total / total.total : 0 };
   });
 
@@ -92,46 +184,73 @@ export function buildDashboard(items: Item[], lists: Lists, caps: Caps): Dashboa
     ...extra.map((name) => ({ name, area: 'Interna' as const })),
   ].map((r) => {
     const its = by((i) => i.room === r.name);
-    const sum = (c: string) => agg(its.filter((i) => i.cat === c)).total;
-    return { room: r.name, area: r.area, automacao: sum('automacao'), obras: sum('obras'), itens: sum('itens'), ...agg(its) };
+    const sum = (c: string) => A(its.filter((i) => i.cat === c)).total;
+    return { room: r.name, area: r.area, automacao: sum('automacao'), obras: sum('obras'), itens: sum('itens'), ...A(its) };
   });
 
   const platNames = [...lists.platforms];
   for (const i of items) if (i.cat === 'automacao' && i.platform && !platNames.includes(i.platform)) platNames.push(i.platform);
   const platforms: PlatformRow[] = platNames.map((name) => ({
     name,
-    total: agg(by((i) => i.cat === 'automacao' && i.platform === name)).total,
+    total: A(by((i) => i.cat === 'automacao' && i.platform === name)).total,
   }));
 
-  let acc = 0;
-  const schedule: MonthRow[] = MONTHS.map((month) => {
-    const its = by((i) => i.month === month);
-    const sum = (c: string) => agg(its.filter((i) => i.cat === c)).total;
-    const a = agg(its);
-    acc += a.total;
-    const cap = caps[month] ?? 0;
-    return {
-      month,
-      automacao: sum('automacao'),
-      obras: sum('obras'),
-      itens: sum('itens'),
-      total: a.total,
-      paid: a.done,
-      remaining: a.pending,
-      cap,
-      balance: cap - a.total,
-      accumulated: acc,
-      count: its.length,
-    };
-  });
+  /* cronograma do ano ativo + o que cai fora dele */
+  const labels = monthsWithNo(year);
+  const at = new Map(labels.map((m, i) => [m, i] as const));
+  const schedule: MonthRow[] = labels.map((month) => ({
+    month, automacao: 0, obras: 0, itens: 0, total: 0, paid: 0, remaining: 0,
+    cap: caps[month] ?? 0, balance: 0, accumulated: 0, count: 0, installmentCount: 0,
+  }));
+  const other: OtherMonths = { total: 0, count: 0, years: [], undefinedTotal: 0 };
+  const otherByYear = new Map<number, number>();
 
-  return { total, fronts, areas, rooms, platforms, schedule };
+  for (const it of items) {
+    const done = isDone(it);
+    for (const ch of cashFlow(it, flow)) {
+      const idx = at.get(ch.month);
+      if (idx === undefined) {
+        other.total += ch.value;
+        other.count++;
+        const y = yearOfMonth(ch.month);
+        if (y === null) other.undefinedTotal += ch.value;
+        else otherByYear.set(y, (otherByYear.get(y) ?? 0) + ch.value);
+        continue;
+      }
+      const row = schedule[idx];
+      row[it.cat] += ch.value;
+      row.total += ch.value;
+      row.count++;
+      if (ch.parts > 1) row.installmentCount++;
+      if (done) row.paid += ch.value;
+      else row.remaining += ch.value;
+    }
+  }
+  other.years = [...otherByYear.entries()].map(([y, t]) => ({ year: y, total: t })).sort((a, b) => a.year - b.year);
+
+  let acc = 0;
+  for (const row of schedule) {
+    if (row.month !== NO_MONTH) acc += row.total;
+    row.accumulated = acc;
+    row.balance = row.cap - row.total;
+  }
+
+  return { year, total, fronts, areas, rooms, platforms, schedule, other };
 }
 
-/** Itens cujo mês não está em MONTHS (ex.: texto livre vindo de planilha) ficariam invisíveis no cronograma. */
+/** Meses para filtros: os 12 do ano ativo + os que os itens realmente usam, em ordem. */
+export function monthOptions(items: Item[], year: number): string[] {
+  const set = new Set<string>(monthsWithNo(year));
+  for (const i of items) if (i.month) set.add(i.month);
+  const all = [...set].filter((m) => m !== NO_MONTH);
+  all.sort((a, b) => (monthIndex(a) ?? Number.MAX_SAFE_INTEGER) - (monthIndex(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b, 'pt-BR'));
+  return [...all, NO_MONTH];
+}
+
+/** Itens cujo mês veio como texto livre da planilha continuam válidos; vazio vira "A Definir". */
 export function normalizeMonth(m: string | null | undefined): string {
   const v = (m ?? '').trim();
-  return MONTHS.includes(v) ? v : v ? v : 'A Definir';
+  return v || NO_MONTH;
 }
 
 export function priorityRank(p: string, priorities: string[]): number {

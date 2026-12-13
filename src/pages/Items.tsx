@@ -6,9 +6,9 @@ import { DEFAULT_FILTERS, filterStore, useFilters, useModals, type Filters } fro
 import { ItemCard } from '../components/ItemCard';
 import { ItemEditor } from '../components/ItemEditor';
 import { Button, Empty, Field, Sheet, inputCls } from '../components/ui';
-import { CATS, CAT_ORDER, MONTHS, PURCHASE_STATUSES, WORK_STATUSES } from '../lib/constants';
+import { CATS, CAT_ORDER, PURCHASE_STATUSES, WORK_STATUSES } from '../lib/constants';
 import { brl } from '../lib/format';
-import { agg } from '../lib/calc';
+import { agg, monthOptions } from '../lib/calc';
 import { toggleDone } from '../lib/store';
 import type { Cat } from '../lib/types';
 
@@ -22,7 +22,7 @@ const SORTS: { value: Filters['sort']; label: string }[] = [
 ];
 
 function FilterSheet({ onClose }: { onClose: () => void }) {
-  const { lists, items } = useData();
+  const { lists, items, settings } = useData();
   const [f, set] = useFilters();
   const subs = f.cat === 'automacao' ? lists.platforms : f.cat === 'obras' ? lists.serviceTypes : f.cat === 'itens' ? lists.subcategories : [...new Set([...lists.platforms, ...lists.serviceTypes, ...lists.subcategories])];
   const n = applyFilters(items, f, lists).length;
@@ -55,7 +55,7 @@ function FilterSheet({ onClose }: { onClose: () => void }) {
       ])}
       {sel('Prioridade', 'priority', lists.priorities.map((p) => ({ v: p, l: p })))}
       {sel(f.cat === 'automacao' ? 'Plataforma' : f.cat === 'all' ? 'Plataforma / tipo' : 'Tipo / subcategoria', 'sub', subs.map((p) => ({ v: p, l: p })))}
-      {sel('Mês previsto 2027', 'month', MONTHS.map((m) => ({ v: m, l: m })))}
+      {sel('Mês previsto', 'month', monthOptions(items, settings.year).map((m) => ({ v: m, l: m })))}
     </Sheet>
   );
 }

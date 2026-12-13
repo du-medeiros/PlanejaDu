@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseWorkbook, planImport } from '../src/lib/xlsx-import';
 import { buildWorkbook } from '../src/lib/xlsx-export';
-import { buildDashboard, itemTotal } from '../src/lib/calc';
+import { agg, buildDashboard, cashFlow, itemTotal } from '../src/lib/calc';
 import { seedCaps, seedItems, seedLists } from '../src/data/seed';
+import { DEFAULT_YEAR, monthsWithNo } from '../src/lib/constants';
 import type { Item } from '../src/lib/types';
 
 const fixture = () => {
@@ -32,7 +33,8 @@ describe('planilha original → app', () => {
   it('reproduz os totais do Dashboard da planilha', async () => {
     const p = await parseWorkbook(fixture());
     const items: Item[] = p.items.map((i, n) => ({ ...i, id: String(n), createdAt: 0, updatedAt: 0 }));
-    const d = buildDashboard(items, { ...seedLists(), ...p.lists } as never, p.caps!);
+    expect(p.year).toBe(2027);
+    const d = buildDashboard(items, { ...seedLists(), ...p.lists } as never, p.caps!, { year: p.year! });
     near(d.total.total, 14232.69);
     near(d.total.pending, 14232.69);
     expect(d.total.count).toBe(30);
@@ -70,7 +72,7 @@ describe('app → Excel → app', () => {
     caps['Mar/27'] = 3500;
     items[0].status = 'Comprado';
     items[0].url = 'https://exemplo.com/produto';
-    const buf = await buildWorkbook({ items, lists, caps });
+    const buf = await buildWorkbook({ items, lists, caps, year: DEFAULT_YEAR });
     const parsed = await parseWorkbook(buf);
     expect(parsed.items).toHaveLength(items.length);
     expect(parsed.caps?.['Mar/27']).toBe(3500);
@@ -90,7 +92,7 @@ describe('app → Excel → app', () => {
     const file = structuredClone(items);
     file[2].qty = 3; // alterado no Excel
     file.push({ ...file[0], id: 'x', name: 'Item novo do Excel', order: 99 }); // novo
-    const parsed = await parseWorkbook(await buildWorkbook({ items: file, lists, caps }));
+    const parsed = await parseWorkbook(await buildWorkbook({ items: file, lists, caps, year: DEFAULT_YEAR }));
     // o app tem um item extra que não está no arquivo
     const local = [...items, { ...items[0], id: 'local', name: 'Só no app', order: 50 }];
 
@@ -103,5 +105,85 @@ describe('app → Excel → app', () => {
     const replace = planImport(parsed, { items: local, lists, caps }, 'replace');
     expect(replace.remove.map((i) => i.name)).toEqual(['Só no app']);
     expect(replace.add).toHaveLength(1);
+  });
+});
+
+describe('valor pago, parcelamento e ano', () => {
+  const base = (): Item[] => {
+    const items = seedItems();
+    items.forEach((i) => { i.month = 'Mar/27'; });
+    return items;
+  };
+
+  it('valor pago substitui o previsto no realizado e mostra a economia', () => {
+    const items = base();
+    const i0 = items[0];
+    i0.status = 'Comprado';
+    i0.paid = 50;
+    const a = agg(items);
+    const prev = itemTotal(i0);
+    near(a.done, 50);
+    near(a.donePlanned, prev);
+    near(a.diff, 50 - prev);
+    near(a.planned, 14232.69);
+    near(a.total, 14232.69 - prev + 50);
+    // sem considerar o pago, volta a ser a conta da planilha
+    near(agg(items, false).total, 14232.69);
+    // pendente não conta valor pago
+    i0.status = 'Falta Comprar';
+    near(agg(items).total, 14232.69);
+  });
+
+  it('parcela o item pelos meses seguintes, virando o ano', () => {
+    const items = base();
+    const it = { ...items[0], month: 'Nov/27', installments: 4, qty: 1, unit: 100 } as Item;
+    const flow = cashFlow(it);
+    expect(flow.map((c) => c.month)).toEqual(['Nov/27', 'Dez/27', 'Jan/28', 'Fev/28']);
+    near(flow.reduce((s, c) => s + c.value, 0), 100);
+    expect(flow.every((c) => Math.abs(c.value - 25) < 0.005)).toBe(true);
+    // divisão com sobra de centavos fecha no total
+    const odd = cashFlow({ ...it, unit: 100.01, installments: 3 } as Item);
+    near(odd.reduce((s, c) => s + c.value, 0), 100.01);
+  });
+
+  it('cronograma distribui as parcelas e separa o que cai fora do ano', () => {
+    const items = base();
+    const lists = seedLists();
+    const caps = seedCaps();
+    const parcelado: Item = { ...items[0], id: 'p1', month: 'Dez/27', installments: 3, qty: 1, unit: 300, labor: null };
+    const d = buildDashboard([parcelado], lists, caps, { year: 2027 });
+    const m = (n: string) => d.schedule.find((x) => x.month === n)!;
+    near(m('Dez/27').total, 100);
+    expect(m('Dez/27').count).toBe(1);
+    near(d.other.total, 200); // Jan/28 e Fev/28
+    expect(d.other.years).toEqual([{ year: 2028, total: 200 }]);
+    near(m('Dez/27').total + d.other.total, 300);
+    // sem distribuir (visão da planilha), tudo cai no mês da compra
+    const plan = buildDashboard([parcelado], lists, caps, { year: 2027, spread: false });
+    near(plan.schedule.find((x) => x.month === 'Dez/27')!.total, 300);
+    near(plan.other.total, 0);
+  });
+
+  it('exporta e reimporta em outro ano, com pago e parcelas', async () => {
+    const items = seedItems().map((i, n) => ({ ...i, month: n === 0 ? 'Abr/31' : i.month }));
+    items[0].status = 'Comprado';
+    items[0].paid = 123.45;
+    items[0].paidAt = '2031-04-09';
+    items[0].installments = 6;
+    const lists = seedLists();
+    const caps: Record<string, number> = {};
+    for (const m of monthsWithNo(2031)) caps[m] = m === 'A Definir' ? 0 : 1500;
+    const parsed = await parseWorkbook(await buildWorkbook({ items, lists, caps, year: 2031 }));
+    expect(parsed.year).toBe(2031);
+    expect(parsed.caps?.['Abr/31']).toBe(1500);
+    const back = parsed.items.find((i) => i.name === items[0].name)!;
+    expect(back.month).toBe('Abr/31');
+    expect(back.paid).toBe(123.45);
+    expect(back.paidAt).toBe('2031-04-09');
+    expect(back.installments).toBe(6);
+    const plan = planImport(parsed, { items, lists, caps }, 'merge');
+    expect(plan.update).toHaveLength(0);
+    expect(plan.add).toHaveLength(0);
+    expect(plan.year).toBe(2031);
   });
 });

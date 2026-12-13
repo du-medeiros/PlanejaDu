@@ -20,7 +20,14 @@ export interface Item {
   labor?: number | null;
   status: string;
   priority: string;
+  /** mês previsto da compra/obra ("Jan/27", "A Definir") */
   month: string;
+  /** valor realmente pago (quando informado, substitui o previsto nos cálculos do que já foi feito) */
+  paid?: number | null;
+  /** data da compra (ISO: aaaa-mm-dd) */
+  paidAt?: string;
+  /** parcelas: 1 ou vazio = à vista. O cronograma distribui o valor a partir do mês previsto. */
+  installments?: number | null;
   notes: string;
   url?: string;
   photoId?: string | null;
@@ -47,6 +54,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface Settings {
   theme: ThemeMode;
+  /** ano do planejamento em foco (o app não é preso a um ano) */
+  year: number;
   driveClientId: string;
   driveConnected: boolean;
   driveEmail?: string;

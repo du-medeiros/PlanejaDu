@@ -1,11 +1,16 @@
 # PlanejaDu
 
-App Android **offline-first** para planejar a casa em 2027 — a planilha `planejamento_casa_2027_v2.xlsx` virou um aplicativo completo, com backup automático no Google Drive.
+App Android **offline-first** para planejar a casa — a planilha `planejamento_casa_2027_v2.xlsx` virou um aplicativo completo, com backup automático no Google Drive.
+
+Parte do **Sistema DU**, da [MedeirosDev](https://www.medeiros.dev.br): EmagreceDu · FinancesDu · SolarDu · PlanejaDu.
 
 - Itens de **Automação**, **Obras e Pinturas** e **Itens para a Casa**, com os mesmos cálculos da planilha (total = qtd × valor; obras = material × qtd + mão de obra).
 - **Painel** com KPIs (total, realizado, pendente), barras de progresso, gráficos por frente, área interna/externa, cômodo, plataforma e mês.
-- **Cronograma 2027** com teto mensal editável (alerta quando o mês estoura).
-- **Modo compras**: checklist por cômodo para marcar o que já foi comprado/concluído.
+- **Valor pago vs. previsto**: ao comprar, registre quanto saiu de fato e a data. O painel passa a mostrar o gasto real e quanto você economizou (ou estourou) em relação ao plano.
+- **Parcelamento**: `10×` num item distribui o valor pelos meses seguintes, então o cronograma mostra o que realmente sai da conta por mês — inclusive virando o ano.
+- **Qualquer ano**: o ano do planejamento é configurável (Ajustes ou as setas do cronograma). Meses, filtros, cronograma e planilha exportada acompanham.
+- **Cronograma** com teto mensal editável, alerta de estouro e uma linha para o que cai fora do ano em foco.
+- **Modo compras**: checklist por cômodo, com botão para **mandar a lista pronta no WhatsApp**.
 - Filtros (cômodo, status, prioridade, plataforma, mês), busca global, link da loja, foto de referência e orçamentos.
 - Listas dinâmicas (cômodos, plataformas, categorias), tema claro/escuro, tudo em pt-BR e `R$`.
 - Dados iniciais = a planilha original (30 itens, R$ 14.232,69), com "Restaurar dados iniciais" e "Zerar o app".
@@ -32,11 +37,12 @@ O build roda a cada push na `main` e também manualmente (`workflow_dispatch`). 
 
 ## Importar e exportar (Ajustes → Excel, backup e exportação)
 
-- **Importar do Excel**: escolha um `.xlsx` no formato da planilha atual. O app mostra uma **pré-visualização** (novos, atualizados, iguais, removidos) e você escolhe:
+- **Importar do Excel**: escolha um `.xlsx` no formato da planilha. O app mostra uma **pré-visualização** (novos, atualizados, iguais, removidos) e você escolhe:
   - **Mesclar** — soma o que é novo e atualiza o que mudou, sem apagar nada;
   - **Substituir** — o app fica igual ao arquivo (o que não está nele é removido).
-  Toda importação em lote pode ser desfeita em **Ajustes → Dados → Desfazer**.
-- **Exportar para Excel**: gera um `.xlsx` com as mesmas abas, fórmulas e totais (reimportável).
+  Toda importação em lote pode ser desfeita em **Ajustes → Dados → Desfazer**. O ano é detectado pelo arquivo (abas `Cronograma <ano>` / meses dos itens).
+- **Exportar para Excel**: gera um `.xlsx` com as mesmas abas, fórmulas e totais, reimportável. Três colunas a mais que a planilha original — **Valor Pago (R$)**, **Data da Compra** e **Parcelas** — guardam o que é só do app; planilhas sem essas colunas continuam sendo importadas normalmente.
+  Na planilha, o cronograma mantém a lógica original (valor previsto lançado no mês da compra); a distribuição das parcelas é a visão do app.
 - **Backup completo (.json)**: itens, fotos, listas, tetos mensais e configurações. Restaura tudo pelo mesmo botão de importar.
 - **Exportar CSV**: separador `;`, decimal com vírgula e BOM, abre direto no Excel em português.
 
@@ -53,6 +59,8 @@ Como o Google exige um projeto próprio, faça uma vez:
    - **Android** → pacote `br.dev.medeiros.planejadu` e o **SHA-1 da chave de assinatura** (veja abaixo).
 4. No app, vá em **Ajustes → Backup automático no Google Drive**, cole o *Client ID* da Web e toque em **Conectar**.
    Para já vir preenchido no APK, crie a variável de repositório `GOOGLE_WEB_CLIENT_ID` em *Settings → Secrets and variables → Actions → Variables*.
+
+Enquanto o app OAuth estiver em **modo de teste**, o Google costuma expirar o consentimento em poucos dias — se o login do Drive cair toda semana, publique a tela de consentimento.
 
 ### Assinatura do APK (SHA-1 estável)
 
@@ -80,7 +88,7 @@ Compilar o APK localmente exige Android SDK + JDK 21: `npm run cap:sync && cd an
 ## Estrutura
 
 ```
-src/lib/        regras de cálculo, banco (Dexie), importação/exportação, Drive, backup automático
+src/lib/        regras de cálculo (previsto × pago, parcelas), banco (Dexie), importação/exportação, Drive, backup automático
 src/pages/      Painel, Itens, Compras, Cronograma, Ajustes
 src/components/ UI, editor de item, prévia de importação, logo
 src/data/       seed gerado da planilha original
@@ -93,3 +101,8 @@ android/        projeto nativo Capacitor (MainActivity, assinatura, ícones, spl
 
 - O backup no Drive precisa da configuração única acima e de um aparelho com Google Play Services.
 - Fotos ficam no aparelho e entram no backup `.json`/Drive; fotos muito grandes são redimensionadas ao anexar.
+- Parcelas são distribuídas em meses cheios a partir do mês previsto (sem juros nem data de vencimento).
+
+---
+
+Feito por **[MedeirosDev](https://www.medeiros.dev.br)** — parte do Sistema DU.

@@ -1,7 +1,7 @@
 import seed from './seed.json';
 import type { Caps, Item, Lists } from '../lib/types';
 import { uid } from '../lib/format';
-import { MONTHS } from '../lib/constants';
+import { DEFAULT_YEAR, monthsWithNo } from '../lib/constants';
 
 interface SeedItem {
   cat: Item['cat'];
@@ -32,7 +32,7 @@ export function seedLists(): Lists {
 
 export function seedCaps(): Caps {
   const caps: Caps = {};
-  for (const m of MONTHS) caps[m] = (seed.caps as Record<string, number>)[m] ?? 0;
+  for (const m of monthsWithNo(DEFAULT_YEAR)) caps[m] = (seed.caps as Record<string, number>)[m] ?? 0;
   return caps;
 }
 

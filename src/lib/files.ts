@@ -13,6 +13,24 @@ function toBase64(data: Blob): Promise<string> {
   });
 }
 
+/** Compartilha um texto (WhatsApp, e-mail…). Na web cai para a área de transferência. */
+export async function shareText(title: string, text: string): Promise<'shared' | 'copied'> {
+  if (isNative()) {
+    await Share.share({ title, text, dialogTitle: title });
+    return 'shared';
+  }
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({ title, text });
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'shared';
+    }
+  }
+  await navigator.clipboard.writeText(text);
+  return 'copied';
+}
+
 /** Android: grava em cache e abre a folha de compartilhamento (Salvar em Arquivos, Drive, WhatsApp, e-mail…). Web: baixa o arquivo. */
 export async function saveFile(filename: string, data: BlobPart, mime: string): Promise<'shared' | 'downloaded'> {
   const blob = new Blob([data], { type: mime });

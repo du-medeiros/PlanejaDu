@@ -7,7 +7,7 @@ import { brl } from '../lib/format';
 import { itemTotal } from '../lib/calc';
 
 export function ImportPreview({ fileName, parsed, onCancel, onApply }: { fileName: string; parsed: ParsedWorkbook; onCancel: () => void; onApply: (mode: ImportMode, plan: ReturnType<typeof planImport>) => Promise<void> }) {
-  const { items, lists, caps } = useData();
+  const { items, lists, caps, settings } = useData();
   const [mode, setMode] = useState<ImportMode>('merge');
   const [busy, setBusy] = useState(false);
   const plan = useMemo(() => planImport(parsed, { items, lists, caps }, mode), [parsed, items, lists, caps, mode]);
@@ -55,6 +55,9 @@ export function ImportPreview({ fileName, parsed, onCancel, onApply }: { fileNam
 
       {mode === 'replace' && plan.remove.length > 0 && (
         <div className="mt-3 flex gap-2 rounded-2xl bg-bad-soft p-3 text-sm text-bad"><AlertTriangle size={18} className="mt-0.5 shrink-0" /><span>{plan.remove.length} {plan.remove.length === 1 ? 'item que está' : 'itens que estão'} no app e não no arquivo {plan.remove.length === 1 ? 'será removido' : 'serão removidos'}. Dá para desfazer em Ajustes → Dados.</span></div>
+      )}
+      {plan.year !== null && plan.year !== settings.year && (
+        <p className="mt-3 rounded-2xl bg-accent-soft p-3 text-sm font-semibold text-accent">O arquivo é de {plan.year}: o ano do planejamento passa de {settings.year} para {plan.year}.</p>
       )}
       {(plan.listAdds.length > 0 || plan.capChanges > 0) && (
         <p className="mt-3 text-sm text-muted">

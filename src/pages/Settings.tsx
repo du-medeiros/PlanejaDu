@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudUpload, FileJson, FileSpreadsheet, FileText, History, Loader2, LogOut, RotateCcw, Trash2, Undo2, Upload } from 'lucide-react';
+import { CloudUpload, ExternalLink, FileJson, FileSpreadsheet, FileText, History, Loader2, LogOut, Minus, Plus, RotateCcw, Trash2, Undo2, Upload } from 'lucide-react';
 import { useData } from '../lib/hooks';
 import { Button, Card, Field, Pill, SectionTitle, Segmented, Sheet, inputCls } from '../components/ui';
+import { Logo } from '../components/Logo';
+import { APP_NAME, APP_VERSION, BRAND, DEFAULT_YEAR } from '../lib/constants';
 import { ListEditors } from '../components/ListEditor';
 import { ImportPreview } from '../components/ImportPreview';
 import { useConfirm, useModals, useToast } from '../lib/ui-state';
@@ -170,18 +172,18 @@ export default function Settings() {
     });
 
   const exportXlsx = () => wrap('xlsx', async () => {
-    const buf = await buildWorkbook({ items, lists, caps });
+    const buf = await buildWorkbook({ items, lists, caps, year: settings.year });
     await saveFile(`PlanejaDu-${stamp()}.xlsx`, buf, XLSX_MIME);
   });
   const exportJson = () => wrap('json', async () => {
     await saveFile(`PlanejaDu-backup-${stamp()}.json`, JSON.stringify(await dumpAll(true)), 'application/json');
   });
   const exportCsv = () => wrap('csv', async () => {
-    await saveFile(`PlanejaDu-${stamp()}.csv`, toCsv(items), 'text/csv;charset=utf-8');
+    await saveFile(`PlanejaDu-${stamp()}.csv`, toCsv(items, settings.year), 'text/csv;charset=utf-8');
   });
 
   const doReset = async () => {
-    if (!(await confirm({ title: 'Restaurar dados iniciais?', message: 'Volta ao conteúdo original da planilha “Planejamento Casa 2027”. Tudo que você alterou ou adicionou será substituído (dá para desfazer).', confirmLabel: 'Restaurar', danger: true }))) return;
+    if (!(await confirm({ title: 'Restaurar dados iniciais?', message: `Volta ao conteúdo original da planilha “Planejamento Casa ${DEFAULT_YEAR}”. Tudo que você alterou ou adicionou será substituído (dá para desfazer).`, confirmLabel: 'Restaurar', danger: true }))) return;
     await resetToSeed();
     toast('Dados iniciais restaurados', 'ok');
   };
@@ -201,6 +203,19 @@ export default function Settings() {
     <div className="px-3 pb-8 pt-3">
       <SectionTitle>Aparência</SectionTitle>
       <Segmented<ThemeMode> value={settings.theme} onChange={(v) => void updateSettings({ theme: v }, { silent: true })} options={[{ value: 'system', label: 'Sistema' }, { value: 'light', label: 'Claro' }, { value: 'dark', label: 'Escuro' }]} />
+
+      <SectionTitle>Planejamento</SectionTitle>
+      <Card className="flex items-center justify-between gap-3 !py-3">
+        <div className="min-w-0">
+          <p className="font-semibold">Ano do planejamento</p>
+          <p className="text-xs text-muted">Define os meses do cronograma, dos filtros e da planilha exportada.</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-card2 p-1">
+          <button aria-label="Ano anterior" className="grid size-9 place-items-center rounded-lg text-muted active:bg-card" onClick={() => void updateSettings({ year: settings.year - 1 }, { silent: true })}><Minus size={18} /></button>
+          <span className="w-12 text-center text-base font-extrabold tabular-nums">{settings.year}</span>
+          <button aria-label="Próximo ano" className="grid size-9 place-items-center rounded-lg text-muted active:bg-card" onClick={() => void updateSettings({ year: settings.year + 1 }, { silent: true })}><Plus size={18} /></button>
+        </div>
+      </Card>
 
       <SectionTitle>Excel, backup e exportação</SectionTitle>
       <input ref={fileRef} type="file" hidden accept=".xlsx,.xlsm,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -224,7 +239,16 @@ export default function Settings() {
         <Row danger icon={<Trash2 size={20} />} title="Zerar o app" desc="Apaga todos os itens, fotos e tetos" onClick={() => void doClear()} />
       </Card>
 
-      <p className="mt-6 text-center text-xs text-muted">PlanejaDu 1.0 · {items.length} itens · dados guardados só neste aparelho{settings.driveConnected ? ' e no seu Google Drive' : ''}.</p>
+      <SectionTitle>Sobre</SectionTitle>
+      <Card className="space-y-2 text-center">
+        <div className="flex justify-center"><Logo size={48} /></div>
+        <p className="font-bold">{APP_NAME} <span className="font-normal text-muted">v{APP_VERSION}</span></p>
+        <p className="text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'itens'} · dados guardados só neste aparelho{settings.driveConnected ? ' e no seu Google Drive' : ''}.</p>
+        <p className="text-xs text-muted">Parte do {BRAND.system}: {[...BRAND.siblings, APP_NAME].join(' · ')}</p>
+        <a href={BRAND.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-accent">
+          {BRAND.company} — medeiros.dev.br <ExternalLink size={14} />
+        </a>
+      </Card>
     </div>
   );
 }

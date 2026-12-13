@@ -37,6 +37,22 @@ export function dateTimeBR(ts: number | string | undefined): string {
   return new Date(ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+/** "2027-03-14" → "14/03/2027" (vazio quando não houver data) */
+export function dateBR(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+/** Aceita "14/03/2027", "2027-03-14" ou uma data do Excel e devolve o ISO curto. */
+export function isoDate(v: string | Date | null | undefined): string {
+  if (!v) return '';
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10);
+  const s = String(v).trim();
+  const br = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+  if (br) return `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return iso ? iso[0] : '';
+}
+
 export function stamp(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;

@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Caps, Item, Lists, PhotoRec, Settings } from './types';
+import { DEFAULT_YEAR } from './constants';
 
 interface MetaRec {
   key: string;
@@ -25,6 +26,7 @@ export const db = new PlanejaDB();
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  year: DEFAULT_YEAR,
   driveClientId: (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined) ?? '',
   driveConnected: false,
   autoBackup: true,

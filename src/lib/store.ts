@@ -1,7 +1,7 @@
 import { db, DEFAULT_SETTINGS, getCaps, getLists, getMeta, getSettings, setMeta } from './db';
 import type { BackupFile, Caps, Item, Lists, RoomDef, Settings, Area } from './types';
 import { seedCaps, seedItems, seedLists } from '../data/seed';
-import { DONE_PURCHASE, DONE_WORK, MONTHS, PENDING_PURCHASE } from './constants';
+import { clampYear, DEFAULT_YEAR, DONE_PURCHASE, DONE_WORK, monthsOf, monthsWithNo, PENDING_PURCHASE } from './constants';
 import { uid } from './format';
 
 /* ───────────── notificação de mudanças locais (backup automático) ───────────── */
@@ -211,9 +211,10 @@ export async function setCap(month: string, value: number): Promise<void> {
   await setMeta('caps', caps);
   await touch();
 }
-export async function setAllCaps(value: number): Promise<void> {
+/** Mesmo teto para os 12 meses do ano informado. */
+export async function setAllCaps(value: number, year: number): Promise<void> {
   const caps = { ...(await getCaps()) } as Caps;
-  for (const m of MONTHS) if (m !== 'A Definir') caps[m] = Math.max(0, value);
+  for (const m of monthsOf(year)) caps[m] = Math.max(0, value);
   await setMeta('caps', caps);
   await touch();
 }
@@ -221,7 +222,9 @@ export async function setAllCaps(value: number): Promise<void> {
 /* ───────────── configurações ───────────── */
 export async function updateSettings(patch: Partial<Settings>, opts: { silent?: boolean } = {}): Promise<void> {
   const cur = await getSettings();
-  await setMeta('settings', { ...cur, ...patch });
+  const next = { ...cur, ...patch };
+  if (patch.year !== undefined) next.year = clampYear(patch.year);
+  await setMeta('settings', next);
   if (!opts.silent) await touch();
 }
 
@@ -256,7 +259,7 @@ export async function dumpAll(withPhotos = true): Promise<BackupFile> {
     items,
     lists: lists!,
     caps: caps!,
-    settings: { theme: settings.theme, autoBackup: settings.autoBackup },
+    settings: { theme: settings.theme, autoBackup: settings.autoBackup, year: settings.year },
     photos,
   };
 }
@@ -282,7 +285,12 @@ export async function restoreAll(raw: unknown): Promise<void> {
     await setMeta('lists', b.lists);
     await setMeta('caps', { ...seedCaps(), ...b.caps });
     const cur = await getSettings();
-    await setMeta('settings', { ...cur, ...(b.settings?.theme ? { theme: b.settings.theme } : {}), ...(typeof b.settings?.autoBackup === 'boolean' ? { autoBackup: b.settings.autoBackup } : {}) });
+    await setMeta('settings', {
+      ...cur,
+      ...(b.settings?.theme ? { theme: b.settings.theme } : {}),
+      ...(typeof b.settings?.autoBackup === 'boolean' ? { autoBackup: b.settings.autoBackup } : {}),
+      ...(typeof b.settings?.year === 'number' ? { year: clampYear(b.settings.year) } : {}),
+    });
     await setMeta('initialized', true);
   });
   await touch();
@@ -316,6 +324,7 @@ export async function resetToSeed(): Promise<void> {
     await db.items.bulkAdd(seedItems());
     await setMeta('lists', seedLists());
     await setMeta('caps', seedCaps());
+    await setMeta('settings', { ...(await getSettings()), year: DEFAULT_YEAR });
   });
   await touch();
 }
@@ -327,7 +336,8 @@ export async function clearAllItems(resetLists: boolean): Promise<void> {
     await db.photos.clear();
     if (resetLists) {
       await setMeta('lists', { rooms: [], platforms: [], priorities: ['Alta', 'Média', 'Baixa'], serviceTypes: [], subcategories: [] } satisfies Lists);
-      await setMeta('caps', Object.fromEntries(MONTHS.map((m) => [m, 0])));
+      const year = (await getSettings()).year ?? DEFAULT_YEAR;
+      await setMeta('caps', Object.fromEntries(monthsWithNo(year).map((m) => [m, 0])));
     }
   });
   await touch();

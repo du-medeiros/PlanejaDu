@@ -15,10 +15,10 @@ import { onBackupState, startAutoBackup, type BackupState } from './lib/autoback
 import { useState } from 'react';
 
 const TABS = [
-  { to: '/', label: 'Painel', icon: LayoutDashboard, title: 'Painel 2027' },
+  { to: '/', label: 'Painel', icon: LayoutDashboard, title: 'Painel' },
   { to: '/itens', label: 'Itens', icon: ListTodo, title: 'Itens' },
   { to: '/compras', label: 'Compras', icon: ListChecks, title: 'Compras' },
-  { to: '/cronograma', label: 'Cronograma', icon: CalendarDays, title: 'Cronograma 2027' },
+  { to: '/cronograma', label: 'Cronograma', icon: CalendarDays, title: 'Cronograma' },
   { to: '/ajustes', label: 'Ajustes', icon: Cog, title: 'Ajustes' },
 ];
 

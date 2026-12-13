@@ -1,7 +1,7 @@
 import type ExcelJS from 'exceljs';
 import type { Area, Cat, Caps, Item, Lists } from './types';
-import { defaultStatus, MONTHS, NO_MONTH } from './constants';
-import { norm, parseMoney, uid } from './format';
+import { DEFAULT_YEAR, defaultStatus, labelOfIndex, monthIndex, monthLabel, monthsWithNo, NO_MONTH, yearOfMonth } from './constants';
+import { isoDate, norm, parseMoney, uid } from './format';
 
 export type ParsedItem = Omit<Item, 'id' | 'createdAt' | 'updatedAt' | 'photoId'>;
 
@@ -13,10 +13,12 @@ export interface ParsedWorkbook {
   sheets: { name: string; rows: number }[];
   /** categorias cuja aba tem coluna "Link" (só então o link é sobrescrito) */
   urlCols: Cat[];
+  /** ano detectado no arquivo (meses dos itens / aba de cronograma) */
+  year: number | null;
   warnings: string[];
 }
 
-type Field = 'room' | 'area' | 'name' | 'platform' | 'subtype' | 'qty' | 'unit' | 'labor' | 'status' | 'priority' | 'month' | 'notes' | 'url';
+type Field = 'room' | 'area' | 'name' | 'platform' | 'subtype' | 'qty' | 'unit' | 'labor' | 'status' | 'priority' | 'month' | 'notes' | 'url' | 'paid' | 'paidAt' | 'installments';
 
 const COMMON: Partial<Record<Field, string[]>> = {
   room: ['comodo'],
@@ -25,6 +27,9 @@ const COMMON: Partial<Record<Field, string[]>> = {
   priority: ['prioridade'],
   month: ['mes previsto'],
   url: ['link'],
+  paid: ['valor pago'],
+  paidAt: ['data da compra'],
+  installments: ['parcela'],
 };
 const COLS: Record<Cat, Partial<Record<Field, string[]>>> = {
   automacao: { ...COMMON, name: ['dispositivo'], platform: ['plataforma'], unit: ['valor unit'], status: ['status'], notes: ['loja', 'observ'] },
@@ -82,19 +87,26 @@ const numOrNull = (v: string | number | Date | null): number | null => {
   return parseMoney(v);
 };
 
-const MONTH_ABBR = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 function monthOf(v: string | number | Date | null): string {
   if (v === null) return NO_MONTH;
-  if (v instanceof Date) return `${MONTH_ABBR[v.getUTCMonth()]}/${String(v.getUTCFullYear()).slice(2)}`; // Excel converte "Jan/27" em data
+  if (v instanceof Date) return monthLabel(v.getUTCFullYear(), v.getUTCMonth()); // Excel converte "Jan/27" em data
   const s = String(v).trim();
   if (!s) return NO_MONTH;
-  const hit = MONTHS.find((m) => norm(m) === norm(s));
-  return hit ?? s;
+  const i = monthIndex(s);
+  return i === null ? s : labelOfIndex(i);
 }
 
 function findSheet(wb: ExcelJS.Workbook, names: string[]): ExcelJS.Worksheet | undefined {
   return wb.worksheets.find((w) => names.includes(norm(w.name)));
 }
+/** Aba cujo nome começa com o prefixo (aceita "Cronograma 2028", "Dashboard 2031"…). */
+function findSheetStarting(wb: ExcelJS.Workbook, prefix: string): ExcelJS.Worksheet | undefined {
+  return wb.worksheets.find((w) => norm(w.name).startsWith(prefix));
+}
+const yearInText = (s: string): number | null => {
+  const m = /(20\d{2})/.exec(s);
+  return m ? Number(m[1]) : null;
+};
 
 function findHeaderRow(ws: ExcelJS.Worksheet, test: (cells: string[]) => boolean): { row: number; cells: string[] } | null {
   for (let r = 1; r <= Math.min(15, ws.rowCount); r++) {
@@ -151,6 +163,16 @@ function parseItemSheet(ws: ExcelJS.Worksheet, cat: Cat, roomArea: Map<string, A
     if (cat === 'obras') it.labor = numOrNull(get('labor'));
     const url = str(get('url'));
     if (url) it.url = url;
+    // colunas do app: só mexem no item quando existem na planilha
+    if (map.paid) it.paid = numOrNull(get('paid'));
+    if (map.paidAt) {
+      const raw = map.paidAt ? cellValue(row.getCell(map.paidAt).value) : null;
+      it.paidAt = isoDate(raw instanceof Date ? raw : str(raw)) || undefined;
+    }
+    if (map.installments) {
+      const n = numOrNull(get('installments'));
+      it.installments = n && n > 1 ? Math.round(n) : null;
+    }
     items.push(it);
   }
   return { items, hasUrl: !!map.url };
@@ -188,17 +210,42 @@ function parseLists(ws: ExcelJS.Worksheet): Partial<Lists> | null {
   };
 }
 
-function parseCaps(ws: ExcelJS.Worksheet): Caps | null {
-  const head = findHeaderRow(ws, (c) => c.some((x) => x?.includes('mes 2027')) && c.some((x) => x?.includes('teto')));
+/** Cabeçalho do cronograma: coluna "Mês …" e coluna "Teto …" em colunas diferentes. */
+const isCronHeader = (c: string[]): boolean => {
+  const mes = c.findIndex((h) => !!h && /^mes\b/.test(h));
+  const teto = c.findIndex((h) => !!h && h.includes('teto'));
+  return mes > 0 && teto > 0 && mes !== teto;
+};
+
+/** Ano do cronograma: primeiro rótulo de mês reconhecível na coluna A, senão o nome da aba. */
+function yearOfSchedule(ws: ExcelJS.Worksheet): number | null {
+  const head = findHeaderRow(ws, isCronHeader);
+  if (head) {
+    for (let r = head.row + 1; r <= Math.min(head.row + 16, ws.rowCount); r++) {
+      const y = yearOfMonth(str(cellValue(ws.getRow(r).getCell(1).value)));
+      if (y !== null) return y;
+    }
+  }
+  return yearInText(ws.name);
+}
+
+function parseCaps(ws: ExcelJS.Worksheet, year: number): Caps | null {
+  const head = findHeaderRow(ws, isCronHeader);
   if (!head) return null;
   const capCol = head.cells.findIndex((h) => !!h && h.includes('teto'));
+  if (capCol <= 0) return null;
+  const labels = monthsWithNo(year);
   const caps: Caps = {};
-  for (let i = 0; i < MONTHS.length; i++) {
-    const row = ws.getRow(head.row + 1 + i);
-    const label = norm(str(cellValue(row.getCell(1).value)));
-    if (label.startsWith('total')) break;
-    const month = MONTHS.find((m) => norm(m) === label) ?? MONTHS[i]; // coluna A é fórmula (=Listas!G3): usa a posição se não houver cache
+  let i = 0;
+  for (let r = head.row + 1; r <= ws.rowCount && i < labels.length; r++) {
+    const row = ws.getRow(r);
+    const raw = str(cellValue(row.getCell(1).value));
+    const label = norm(raw);
+    if (label.startsWith('total') || label.startsWith('outros')) break;
+    // a coluna A é fórmula (=Listas!G3): sem valor em cache, usa a posição da linha
+    const month = labels.find((m) => norm(m) === label) ?? (monthIndex(raw) !== null ? labelOfIndex(monthIndex(raw)!) : labels[i]);
     caps[month] = numOrNull(cellValue(row.getCell(capCol).value)) ?? 0;
+    i++;
   }
   return Object.keys(caps).length ? caps : null;
 }
@@ -226,14 +273,27 @@ export async function parseWorkbook(data: ArrayBuffer | Uint8Array): Promise<Par
     items.push(...r.items);
     if (r.hasUrl) urlCols.push(cat);
   }
-  const cws = findSheet(wb, ['cronograma 2027', 'cronograma']);
-  const caps = cws ? parseCaps(cws) : null;
+  const cws = findSheetStarting(wb, 'cronograma');
+
+  // ano do arquivo: o nome das abas manda (é explícito), depois o cronograma, depois os meses dos itens
+  let year: number | null = yearInText(cws?.name ?? '') ?? yearInText(findSheetStarting(wb, 'dashboard')?.name ?? '');
+  if (year === null && cws) year = yearOfSchedule(cws);
+  if (year === null) {
+    const count = new Map<number, number>();
+    for (const it of items) {
+      const y = yearOfMonth(it.month);
+      if (y !== null) count.set(y, (count.get(y) ?? 0) + 1);
+    }
+    if (count.size) year = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  }
+
+  const caps = cws ? parseCaps(cws, year ?? DEFAULT_YEAR) : null;
   if (cws) sheets.push({ name: cws.name, rows: caps ? Object.keys(caps).length : 0 });
 
   if (!items.length && !lists && !caps) {
-    throw new Error('Não encontrei as abas do PlanejaDu/Planejamento Casa (Automação, Obras e Pinturas, Itens para a Casa, Listas, Cronograma 2027).');
+    throw new Error('Não encontrei as abas do PlanejaDu/Planejamento Casa (Automação, Obras e Pinturas, Itens para a Casa, Listas, Cronograma).');
   }
-  return { items, lists, caps, sheets, urlCols, warnings };
+  return { items, lists, caps, sheets, urlCols, year, warnings };
 }
 
 /* ───────── plano de importação (mesclar / substituir) ───────── */
@@ -249,6 +309,8 @@ export interface ImportPlan {
   caps: Caps;
   listAdds: string[];
   capChanges: number;
+  /** ano do arquivo, quando diferente do ano ativo do app */
+  year: number | null;
   warnings: string[];
   sheets: ParsedWorkbook['sheets'];
 }
@@ -256,6 +318,7 @@ export interface ImportPlan {
 const FIELD_LABEL: Record<string, string> = {
   room: 'cômodo', area: 'área', name: 'nome', platform: 'plataforma', subtype: 'tipo', qty: 'qtd', unit: 'valor',
   labor: 'mão de obra', status: 'status', priority: 'prioridade', month: 'mês', notes: 'observações', url: 'link',
+  paid: 'valor pago', paidAt: 'data da compra', installments: 'parcelas',
 };
 const keyOf = (i: { cat: string; room: string; name: string }) => `${i.cat}|${norm(i.room)}|${norm(i.name)}`;
 
@@ -291,7 +354,7 @@ export function planImport(
     if (!parsed.urlCols.includes(p.cat) || !p.url) after.url = hit.url;
     if (p.cat !== 'obras') after.labor = hit.labor;
     const changes: string[] = [];
-    for (const f of ['room', 'area', 'name', 'platform', 'subtype', 'qty', 'unit', 'labor', 'status', 'priority', 'month', 'notes', 'url'] as const) {
+    for (const f of ['room', 'area', 'name', 'platform', 'subtype', 'qty', 'unit', 'labor', 'status', 'priority', 'month', 'notes', 'url', 'paid', 'paidAt', 'installments'] as const) {
       const a = (hit[f] ?? '') as unknown;
       const b = (after[f] ?? '') as unknown;
       if (a !== b) changes.push(FIELD_LABEL[f]);
@@ -338,5 +401,5 @@ export function planImport(
     caps[m] = v;
   }
 
-  return { mode, add, update, same, remove, lists, caps, listAdds: [...new Set(listAdds)], capChanges, warnings: parsed.warnings, sheets: parsed.sheets };
+  return { mode, add, update, same, remove, lists, caps, listAdds: [...new Set(listAdds)], capChanges, year: parsed.year, warnings: parsed.warnings, sheets: parsed.sheets };
 }

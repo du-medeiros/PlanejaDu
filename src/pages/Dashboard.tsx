@@ -37,7 +37,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: 
 }
 
 export default function Dashboard({ dark }: { dark: boolean }) {
-  const { dash, items } = useData();
+  const { dash, items, settings } = useData();
   const nav = useNavigate();
   const { open } = useModals();
   const colors = useChartColors(dark);
@@ -55,7 +55,7 @@ export default function Dashboard({ dark }: { dark: boolean }) {
   const over = dash.schedule.filter((m) => m.month !== NO_MONTH && m.balance < 0);
   const undef = dash.schedule.find((m) => m.month === NO_MONTH);
   const biggest = useMemo(() => items.filter((i) => !isDone(i)).sort((a, b) => itemTotal(b) - itemTotal(a)).slice(0, 5), [items]);
-  const months = dash.schedule.filter((m) => m.month !== NO_MONTH).map((m) => ({ ...m, label: m.month.replace('/27', '') }));
+  const months = dash.schedule.filter((m) => m.month !== NO_MONTH).map((m) => ({ ...m, label: m.month.split('/')[0] }));
   const tooltipStyle = { background: colors.card, border: `1px solid ${colors.line}`, borderRadius: 12, color: colors.ink, fontSize: 13 };
 
   if (items.length === 0) {
@@ -71,8 +71,14 @@ export default function Dashboard({ dark }: { dark: boolean }) {
   return (
     <div className="space-y-3 px-3 pb-6 pt-3">
       <div className="grid grid-cols-2 gap-3">
-        <Kpi icon={<Wallet size={15} />} label="Orçamento 2027" value={brl(t.total)} sub={`${t.count} itens / serviços`} />
-        <Kpi icon={<CheckCircle2 size={15} />} label="Já realizado" value={brl(t.done)} sub="Comprado / concluído" tone="text-ok" />
+        <Kpi icon={<Wallet size={15} />} label={`Orçamento ${settings.year}`} value={brl(t.total)} sub={`${t.count} itens / serviços`} />
+        <Kpi
+          icon={<CheckCircle2 size={15} />}
+          label="Já realizado"
+          value={brl(t.done)}
+          sub={t.diff < 0 ? `${brl(-t.diff)} abaixo do previsto` : t.diff > 0 ? `${brl(t.diff)} acima do previsto` : 'Comprado / concluído'}
+          tone="text-ok"
+        />
         <Kpi icon={<ShoppingCart size={15} />} label="Falta investir" value={brl(t.pending)} sub="Saldo pendente" tone="text-warn" />
         <Card className="flex items-center justify-between !p-3.5">
           <div>
@@ -83,7 +89,7 @@ export default function Dashboard({ dark }: { dark: boolean }) {
         </Card>
       </div>
 
-      {(over.length > 0 || (undef && undef.total > 0)) && (
+      {(over.length > 0 || (undef && undef.total > 0) || dash.other.total > 0) && (
         <div className="space-y-2">
           {over.map((m) => (
             <button key={m.month} onClick={() => nav('/cronograma')} className="flex w-full items-center gap-3 rounded-2xl bg-bad-soft px-4 py-3 text-left text-bad">
@@ -96,6 +102,13 @@ export default function Dashboard({ dark }: { dark: boolean }) {
             <button onClick={() => go({ month: NO_MONTH, status: 'pending' })} className="flex w-full items-center gap-3 rounded-2xl bg-warn-soft px-4 py-3 text-left text-warn">
               <CalendarClock size={20} className="shrink-0" />
               <span className="flex-1 text-sm font-semibold">{brl(undef.total)} ({undef.count} itens) ainda sem mês definido</span>
+              <ChevronRight size={18} />
+            </button>
+          )}
+          {dash.other.total > 0 && (
+            <button onClick={() => nav('/cronograma')} className="flex w-full items-center gap-3 rounded-2xl bg-accent-soft px-4 py-3 text-left text-accent">
+              <CalendarClock size={20} className="shrink-0" />
+              <span className="flex-1 text-sm font-semibold">{brl(dash.other.total)} em meses fora de {settings.year}</span>
               <ChevronRight size={18} />
             </button>
           )}
