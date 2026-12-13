@@ -7,7 +7,7 @@ import { ItemCard } from '../components/ItemCard';
 import { ItemEditor } from '../components/ItemEditor';
 import { Button, Empty, Field, Sheet, inputCls } from '../components/ui';
 import { CATS, CAT_ORDER, PURCHASE_STATUSES, WORK_STATUSES } from '../lib/constants';
-import { brl } from '../lib/format';
+import { brl, brl0 } from '../lib/format';
 import { agg, monthOptions } from '../lib/calc';
 import { useMarkPurchase } from '../components/PurchaseSheet';
 import type { Cat } from '../lib/types';
@@ -104,7 +104,7 @@ export default function Items() {
           <button aria-label="Agrupar por cômodo" aria-pressed={f.group} onClick={() => set({ group: !f.group })} className={`grid size-11 place-items-center rounded-xl border ${f.group ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-card text-muted'}`}><Layers size={20} /></button>
         </div>
         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="min-w-0 truncate"><b className="text-ink">{list.length}</b> {list.length === 1 ? 'item' : 'itens'} · <b className="text-ink">{brl(a.total)}</b>{a.done > 0 && <> · falta <b className="text-ink">{brl(a.pending)}</b></>}</span>
+          <span className="min-w-0 truncate"><b className="text-ink">{list.length}</b> {list.length === 1 ? 'item' : 'itens'} · <b className="text-ink">{brl0(a.total)}</b>{a.done > 0 && <> · falta <b className="text-ink">{brl0(a.pending)}</b></>}</span>
           <label className="flex items-center gap-1">
             <ArrowDownUp size={14} />
             <select aria-label="Ordenar" value={f.sort} onChange={(e) => set({ sort: e.target.value as Filters['sort'] })} className="rounded-md bg-transparent py-1 font-semibold text-ink outline-none">

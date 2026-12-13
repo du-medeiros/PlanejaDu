@@ -69,9 +69,16 @@ export default function Schedule() {
       {prevYear !== null && (
         <Button variant="soft" full className="mt-3" onClick={() => void repeatCaps()}><CopyPlus size={17} /> Repetir os tetos de {prevYear} em {year}</Button>
       )}
-      <Button variant="ghost" full className="mt-3" onClick={() => void allCaps()}><Wand2 size={17} /> Definir o mesmo teto para os 12 meses</Button>
 
-      <SectionTitle>Mês a mês</SectionTitle>
+      <SectionTitle
+        right={
+          <button onClick={() => void allCaps()} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent active:bg-accent-soft">
+            <Wand2 size={14} /> Mesmo teto p/ 12 meses
+          </button>
+        }
+      >
+        Mês a mês
+      </SectionTitle>
       <div className="space-y-2.5">
         {rows.map((r) => {
           const isUndef = r.month === NO_MONTH;

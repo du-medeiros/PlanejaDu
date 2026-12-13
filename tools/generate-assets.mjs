@@ -11,10 +11,17 @@ const NAVY = '#1B2A4A';
 const TEAL = '#0D6E6E';
 const TEAL_LIGHT = '#2FB5AC';
 
+/** Gradientes sutis: dão profundidade sem mudar a identidade. */
+const GRADS = `<defs>
+  <linearGradient id="pdBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24375F"/><stop offset="1" stop-color="#152138"/></linearGradient>
+  <linearGradient id="pdBody" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#13928C"/><stop offset="1" stop-color="#0A5A5C"/></linearGradient>
+  <linearGradient id="pdRoof" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#56D6CB"/><stop offset="1" stop-color="#23A79F"/></linearGradient>
+</defs>`;
+
 /** Glifo: casa (telhado + corpo) com check. Coordenadas num quadro de 512. */
 const glyph = (opts = {}) => {
-  const roof = opts.mono ? '#000' : TEAL_LIGHT;
-  const body = opts.mono ? '#000' : TEAL;
+  const roof = opts.mono ? '#000' : 'url(#pdRoof)';
+  const body = opts.mono ? '#000' : 'url(#pdBody)';
   const check = opts.mono ? '#000' : '#fff';
   const bodyPath = 'M142 240v152a22 22 0 0 0 22 22h184a22 22 0 0 0 22-22V240L256 150Z';
   const checkPath = 'm196 300 44 44 80-92';
@@ -22,13 +29,13 @@ const glyph = (opts = {}) => {
   const mask = opts.mono
     ? `<mask id="m"><rect width="512" height="512" fill="#fff"/><path d="${checkPath}" ${checkStroke} stroke="#000" stroke-width="44"/></mask>`
     : '';
-  return `${mask}
+  return `${opts.mono ? '' : GRADS}${mask}
     <path d="M96 258 256 120l160 138" fill="none" stroke="${roof}" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" ${opts.mono ? 'mask="url(#m)"' : ''}/>
     <path d="${bodyPath}" fill="${body}" ${opts.mono ? 'mask="url(#m)"' : ''}/>
     ${opts.mono ? '' : `<path d="${checkPath}" ${checkStroke} stroke="${check}" stroke-width="32"/>`}`;
 };
 
-const logoSvg = (rx = 112) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="${rx}" fill="${NAVY}"/>${glyph()}</svg>`;
+const logoSvg = (rx = 112) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${GRADS}<rect width="512" height="512" rx="${rx}" fill="url(#pdBg)"/>${glyph()}</svg>`;
 
 /** Frente do ícone adaptativo: 108dp com o glifo (320 de largura) dentro da zona segura de 66dp. */
 const foregroundSvg = (mono = false) => {
@@ -38,7 +45,7 @@ const foregroundSvg = (mono = false) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><g transform="translate(${tx} ${ty}) scale(${s})">${glyph({ mono })}</g></svg>`;
 };
 
-const roundSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><circle cx="256" cy="256" r="256" fill="${NAVY}"/><g transform="translate(51.2 51.2) scale(.8)">${glyph()}</g></svg>`;
+const roundSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${GRADS}<circle cx="256" cy="256" r="256" fill="url(#pdBg)"/><g transform="translate(51.2 51.2) scale(.8)">${glyph()}</g></svg>`;
 
 const png = (svg, size, file) => sharp(Buffer.from(svg), { density: 384 }).resize(size, size).png().toFile(file);
 

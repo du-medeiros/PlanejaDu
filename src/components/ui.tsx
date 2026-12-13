@@ -89,9 +89,12 @@ export function CheckCircle({ checked, onToggle, label }: { checked: boolean; on
 
 export function Sheet({ title, onClose, children, footer, tall = true }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; tall?: boolean }) {
   return (
-    <div className="anim-fade flex h-full flex-col justify-end bg-black/50" onClick={onClose}>
+    <div className="anim-fade flex h-full flex-col justify-end bg-black/50 backdrop-blur-[2px]" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className={`anim-sheet flex flex-col overflow-hidden rounded-t-3xl bg-bg shadow-2xl ${tall ? 'h-[94%]' : 'max-h-[88%]'}`} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line bg-card px-4 py-3">
+        <div className="flex justify-center bg-card pb-1 pt-2.5" aria-hidden="true">
+          <span className="h-1.5 w-10 rounded-full bg-line" />
+        </div>
+        <div className="flex items-center justify-between border-b border-line bg-card px-4 pb-3 pt-1">
           <h2 className="text-lg font-bold">{title}</h2>
           <button aria-label="Fechar" onClick={onClose} className="grid size-10 place-items-center rounded-full text-muted active:bg-card2"><X size={22} /></button>
         </div>

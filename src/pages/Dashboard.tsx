@@ -12,14 +12,17 @@ import { useModals } from '../lib/ui-state';
 import { ItemEditor } from '../components/ItemEditor';
 import { IS_DEMO } from '../data/seed';
 
-function Ring({ value }: { value: number }) {
+function Ring({ value, onDark = false, size = 76 }: { value: number; onDark?: boolean; size?: number }) {
   const r = 30;
   const c = 2 * Math.PI * r;
+  const track = onDark ? 'rgba(255,255,255,.22)' : 'var(--line)';
+  const arc = onDark ? '#2FB5AC' : 'var(--accent)';
+  const ink = onDark ? '#ffffff' : 'var(--ink)';
   return (
-    <svg viewBox="0 0 76 76" className="size-[76px] shrink-0" role="img" aria-label={`${pct(value)} concluído`}>
-      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--line)" strokeWidth="8" />
-      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, value))} transform="rotate(-90 38 38)" style={{ transition: 'stroke-dashoffset .6s' }} />
-      <text x="38" y="43" textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--ink)">{pct(value)}</text>
+    <svg viewBox="0 0 76 76" className="shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${pct(value)} concluído`}>
+      <circle cx="38" cy="38" r={r} fill="none" stroke={track} strokeWidth="8" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke={arc} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, value))} transform="rotate(-90 38 38)" style={{ transition: 'stroke-dashoffset .6s' }} />
+      <text x="38" y="43" textAnchor="middle" fontSize="16" fontWeight="700" fill={ink}>{pct(value)}</text>
     </svg>
   );
 }
@@ -31,7 +34,7 @@ function Kpi({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: 
         <span className={tone ?? 'text-accent'}>{icon}</span>
         {label}
       </div>
-      <p className="mt-1.5 text-[22px] font-extrabold leading-tight tracking-tight">{value}</p>
+      <p className="mt-1.5 text-lg font-extrabold leading-tight tracking-tight sm:text-[22px]">{value}</p>
       <p className="mt-0.5 text-xs text-muted">{sub}</p>
     </Card>
   );
@@ -81,8 +84,32 @@ export default function Dashboard({ dark }: { dark: boolean }) {
           Versão de demonstração · dados fictícios, pode mexer à vontade
         </p>
       )}
+      <section
+        className="rounded-2xl p-4 text-white shadow-[0_6px_18px_-8px_rgba(16,24,40,.45)]"
+        style={{ background: 'linear-gradient(135deg, #1B2A4A 0%, #233863 100%)' }}
+      >
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-white/60">
+              <Wallet size={14} /> Orçamento {settings.year}
+            </p>
+            <p className="mt-1 truncate text-2xl font-extrabold leading-tight tracking-tight sm:text-[28px]">{brl(t.total)}</p>
+            <p className="mt-0.5 text-xs text-white/70">{t.count} itens / serviços</p>
+          </div>
+          <Ring value={t.pct} onDark size={72} />
+        </div>
+        <div className="mt-3.5">
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={Math.round(t.pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Realizado do orçamento">
+            <div className="rounded-full bg-[#2FB5AC] transition-[width] duration-500" style={{ width: `${Math.min(100, Math.max(0, t.pct * 100))}%` }} />
+          </div>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs">
+            <span className="text-white/70">Realizado <b className="text-sm font-bold text-white">{brl(t.done)}</b></span>
+            <span className="text-white/70">Falta <b className="text-sm font-bold text-white">{brl(t.pending)}</b></span>
+          </div>
+        </div>
+      </section>
+
       <div className="grid grid-cols-2 gap-3">
-        <Kpi icon={<Wallet size={15} />} label={`Orçamento ${settings.year}`} value={brl(t.total)} sub={`${t.count} itens / serviços`} />
         <Kpi
           icon={<CheckCircle2 size={15} />}
           label="Já realizado"
@@ -91,13 +118,6 @@ export default function Dashboard({ dark }: { dark: boolean }) {
           tone="text-ok"
         />
         <Kpi icon={<ShoppingCart size={15} />} label="Falta investir" value={brl(t.pending)} sub="Saldo pendente" tone="text-warn" />
-        <Card className="flex items-center justify-between !p-3.5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">Concluído</p>
-            <p className="mt-1 text-xs text-muted">Progresso financeiro geral</p>
-          </div>
-          <Ring value={t.pct} />
-        </Card>
       </div>
 
       {(over.length > 0 || (undef && undef.total > 0) || dash.other.total > 0) && (
