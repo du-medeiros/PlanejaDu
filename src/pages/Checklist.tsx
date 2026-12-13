@@ -3,7 +3,7 @@ import { ExternalLink, Share2, ShoppingBag } from 'lucide-react';
 import { useData } from '../lib/hooks';
 import { Card, CheckCircle, Empty, Pill, Segmented, priorityTone, inputCls } from '../components/ui';
 import { agg, isDone, itemTotal, monthOptions, priorityRank } from '../lib/calc';
-import { brl, num } from '../lib/format';
+import { brl, brl0, num } from '../lib/format';
 import { useMarkPurchase } from '../components/PurchaseSheet';
 import { useModals, useToast } from '../lib/ui-state';
 import { ItemEditor } from '../components/ItemEditor';
@@ -109,15 +109,15 @@ export default function Checklist() {
       </div>
       <div className="mt-2"><Segmented<Group> size="sm" value={group} onChange={setGroup} options={[{ value: 'room', label: 'Por cômodo' }, { value: 'month', label: 'Por mês' }, { value: 'cat', label: 'Por categoria' }]} /></div>
 
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-navy p-4 text-white">
-        <div>
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-navy p-4 text-white">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Falta {verb}</p>
-          <p className="text-2xl font-extrabold">{brl(ap.total)}</p>
+          <p className="truncate text-[22px] font-extrabold leading-tight">{brl(ap.total)}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="text-right text-sm">
-            <p className="font-bold">{pending.length} {pending.length === 1 ? 'item' : 'itens'}</p>
-            <p className="opacity-70">{scope === 'obras' ? 'Concluído' : 'Comprado'} {brl(ad.total)}</p>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <div className="text-right text-xs">
+            <p className="text-sm font-bold">{pending.length} {pending.length === 1 ? 'item' : 'itens'}</p>
+            <p className="whitespace-nowrap opacity-70">{scope === 'obras' ? 'Concluído' : 'Comprado'} {brl0(ad.total)}</p>
           </div>
           {pending.length > 0 && (
             <button onClick={() => void share()} aria-label="Compartilhar lista" className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15 text-white active:scale-95">
